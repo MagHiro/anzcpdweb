@@ -6,7 +6,6 @@ import { ArrowRight, ArrowUpRight } from "@/components/icon";
 import { ClassDescription } from "@/components/class-description";
 import { ActivityDetailIcon, Container, LinkButton, Price } from "@/components/ui";
 import { getClassSourceReferences, getPublishedClassBySlug } from "@/server/catalogue/queries";
-import { getCpdLabel } from "@/lib/domain/countries";
 import { ClassTimezoneProvider, VisitorTime } from "@/components/visitor-time";
 import { slugSchema } from "@/lib/validation";
 
@@ -27,7 +26,6 @@ export default async function ClassDetailPage({ params }: { params: Params }) {
   const record = await getPublishedClassBySlug(slug);
   if (!record) notFound();
   const sourceRows = await getClassSourceReferences(record.id).catch(() => []);
-  const cpd = getCpdLabel(record.cpdUnitType, record.cpdUnitAmount);
   const bookable = record.isBookingOpen;
   const format = record.deliveryFormat === "ONLINE" ? "Online" : record.deliveryFormat === "IN_PERSON" ? "In person" : "Hybrid";
   const availability = record.remainingSeats === null ? "No seat limit" : `${record.remainingSeats} ${record.remainingSeats === 1 ? "seat" : "seats"} left`;
@@ -51,7 +49,6 @@ export default async function ClassDetailPage({ params }: { params: Params }) {
         <h2 id="class-booking-title">Booking</h2>
         <p className="class-booking-price"><Price amount={record.priceMinorUnits} currency={record.currency} /></p>
         <dl className="class-booking-facts">
-          {cpd && <div><dt>CPD credit</dt><dd>{cpd}</dd></div>}
           {bookable && <div><dt>Availability</dt><dd>{availability}</dd></div>}
           <div><dt>Professional ID</dt><dd>{record.professionalIdentifierRequired ? record.country === "AU" ? "MARN required" : "IAA licence required" : "Not required"}</dd></div>
         </dl>
