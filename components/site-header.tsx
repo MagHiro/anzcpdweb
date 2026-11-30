@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, CloseIcon, Mail, MenuIcon } from "@/components/icon";
+import { ArrowUpRight, CloseIcon, Mail, MenuIcon, Phone } from "@/components/icon";
 import { cn } from "@/lib/utils";
 
 const navigation = [
@@ -92,7 +92,8 @@ export function SiteFooter() {
       <div className="site-footer-main">
         <div className="site-footer-identity">
           <Link href="/" className="brand-lockup focus-ring" aria-label="ANZ Migration Academy home"><AcademyMark /><strong>ANZ Migration Academy</strong></Link>
-          <a className="site-footer-email focus-ring" href="mailto:info@anzmigrationacademy.com"><Mail size={16} /> <span>info@anzmigrationacademy.com</span></a>
+          <a className="site-footer-contact focus-ring" href="mailto:info@anzmigrationacademy.com"><Mail size={16} /> <span>info@anzmigrationacademy.com</span></a>
+          <a className="site-footer-contact focus-ring" href="tel:+61283808833"><Phone size={16} /> <span>Call +61 2 8380 8833</span></a>
         </div>
         <nav aria-label="Footer navigation" className="site-footer-navigation">
           <div><h2>Classes</h2><ul><li><Link href="/classes">All classes</Link></li><li><Link href="/australia">Australia</Link></li><li><Link href="/new-zealand">New Zealand</Link></li><li><Link href="/cpd-requirements">CPD guide</Link></li><li><Link href="/presenters">Presenters</Link></li></ul></div>

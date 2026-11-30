@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowUpRight, Mail } from "@/components/icon";
+import { ArrowUpRight, Mail, Phone } from "@/components/icon";
 import { Container, Section } from "@/components/ui";
 
 export const metadata: Metadata = {
@@ -18,8 +18,9 @@ export default function ContactPage() {
       <div className="contact-layout">
         <section className="contact-email-card">
           <span className="contact-mail-icon" aria-hidden="true"><Mail size={24} /></span>
-          <h2>Email the academy</h2>
-          <a className="contact-email-link focus-ring" href="mailto:info@anzmigrationacademy.com">info@anzmigrationacademy.com <ArrowUpRight size={20} className="shrink-0" /></a>
+          <h2>Contact the academy</h2>
+          <a className="contact-method-link focus-ring" href="mailto:info@anzmigrationacademy.com">info@anzmigrationacademy.com <ArrowUpRight size={20} className="shrink-0" /></a>
+          <a className="contact-method-link focus-ring" href="tel:+61283808833">Call +61 2 8380 8833 <Phone size={20} className="shrink-0" /></a>
           <p>For an existing booking, include your booking reference and activity title.</p>
           <div className="contact-company"><p>AU &amp; NZ Migration Academy Pty Ltd</p><p>Trading as ANZ Migration Academy</p><p>ABN: 19700088526</p></div>
         </section>
