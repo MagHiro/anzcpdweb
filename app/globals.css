@@ -258,7 +258,7 @@ input, select, textarea { font: inherit; }
 .class-schedule time { font-variant-numeric: proportional-nums; letter-spacing: normal; }
 .class-booking-price { font-variant-numeric: tabular-nums; }
 .class-schedule-note { display: block; margin-top: 4px; color: var(--muted); font-size: 14px; font-weight: 400; }
-.class-detail-section { display: grid; gap: 12px 24px; padding: var(--detail-space) var(--detail-space) var(--detail-space) 0; }
+.class-detail-section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 24px; padding: var(--detail-space) var(--detail-space) var(--detail-space) 0; }
 .class-detail-section + .class-detail-section { border-top: 1px solid var(--line); }
 .academy-site .class-detail-content h2 { color: var(--forest); font-size: 22px; line-height: 1.25; font-weight: 500; letter-spacing: -.02em; }
 .class-detail-context + .class-description { margin-top: 8px; }
