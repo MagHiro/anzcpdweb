@@ -18,6 +18,10 @@ export function Mail({ size = 18, ...props }: IconProps) {
   return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size} {...props}><rect height="14" rx="2" stroke="currentColor" strokeWidth="1.7" width="18" x="3" y="5" /><path d="m4 7 8 6 8-6" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" /></svg>;
 }
 
+export function Video({ size = 20, ...props }: IconProps) {
+  return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" {...props}><rect x="3" y="5" width="13" height="14" rx="2" /><path d="m16 10 5-3v10l-5-3" /></svg>;
+}
+
 export function MenuIcon({ size = 20, ...props }: IconProps) {
   return <svg aria-hidden="true" fill="none" height={size} viewBox="0 0 24 24" width={size} {...props}><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeLinecap="round" strokeWidth="1.8" /></svg>;
 }

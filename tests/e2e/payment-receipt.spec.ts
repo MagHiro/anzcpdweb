@@ -11,7 +11,9 @@ test("promo pricing reaches booking review and the private printable receipt", a
   const db = getDb();
   await db.insert(countries).values({ code: "AU", name: "Australia", currency: "AUD", identifierType: "MARN", identifierLabel: "MARN", cpdUnitType: "POINTS", defaultTimezone: "Australia/Sydney", description: "Test" }).onConflictDoNothing();
   const [category] = await db.insert(categories).values({ country: "AU", name: "Receipt browser test", slug: randomUUID() }).returning();
-  const [activity] = await db.insert(classes).values({ country: "AU", categoryId: category.id, title: "Practical migration law — professional development", slug: randomUUID(), shortDescription: "Test", fullDescription: "Test", startAt: new Date(Date.now() + 86400000), endAt: new Date(Date.now() + 90000000), timezone: "Australia/Sydney", bookingOpensAt: new Date(), bookingClosesAt: new Date(Date.now() + 3600000), deliveryFormat: "ONLINE", priceMinorUnits: 19900, currency: "NZD", unlimitedCapacity: true, promoMode: "LINK_ONLY", status: "PUBLISHED" }).returning();
+  const venueName = "Sydney Conference Centre";
+  const venueAddress = "Level 3, 100 George Street\nSydney NSW 2000";
+  const [activity] = await db.insert(classes).values({ country: "AU", categoryId: category.id, title: "Practical migration law — professional development", slug: randomUUID(), shortDescription: "Test", fullDescription: "Test", startAt: new Date(Date.now() + 86400000), endAt: new Date(Date.now() + 90000000), timezone: "Australia/Sydney", bookingOpensAt: new Date(), bookingClosesAt: new Date(Date.now() + 3600000), deliveryFormat: "HYBRID", venueName, venueAddress, priceMinorUnits: 19900, currency: "NZD", unlimitedCapacity: true, promoMode: "LINK_ONLY", status: "PUBLISHED" }).returning();
   const [promo] = await db.insert(classPromoCodes).values({
     classId: activity.id, code: "WORKSHOP50", discountType: "FIXED", discountValue: 5000,
     validFrom: activity.bookingOpensAt, validUntil: activity.bookingClosesAt,
@@ -25,6 +27,9 @@ test("promo pricing reaches booking review and the private printable receipt", a
     const summary = page.getByRole("complementary", { name: activity.title });
     for (const width of [320, 768, 1600]) {
       await page.setViewportSize({ width, height: 900 });
+      await expect(summary.getByText(venueName, { exact: true })).toBeVisible();
+      await expect(summary.getByText(venueAddress, { exact: true })).toBeVisible();
+      await expect(summary.getByText("Also available online", { exact: true })).toBeVisible();
       await expect(summary.getByText("NZD 199.00", { exact: true })).toBeVisible();
       await expect(summary.getByText("−NZD 50.00", { exact: true })).toBeVisible();
       await expect(summary.getByText("NZD 149.00", { exact: true })).toBeVisible();

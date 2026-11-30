@@ -14,6 +14,10 @@ test("zero-cost booking completes without a Stripe redirect", async ({ page }) =
   page.on("request", request => { if (/stripe\.com/.test(request.url())) stripeRequests.push(request.url()); });
   try {
     await page.goto(`/classes/${activity.slug}/book`);
+    const summary = page.getByRole("complementary", { name: activity.title });
+    await expect(summary.getByText("Online", { exact: true })).toBeVisible();
+    await expect(summary.getByText("Joining details are shared after booking.", { exact: true })).toBeVisible();
+    await expect(page.getByText("Join using your booking details.", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Complete your booking" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Complete your booking" })).toHaveCSS("font-weight", "400");
     await expect(page.locator('.booking-form label[for]').first()).toHaveCSS("font-weight", "400");

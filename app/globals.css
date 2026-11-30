@@ -31,6 +31,7 @@
 .booking-summary-meta { display: grid; gap: 10px; margin-top: 18px; font-size: 14px; line-height: 1.5; }
 .booking-summary-meta > div { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 8px; }
 .booking-summary-meta svg { color: #b9dac9; }
+.booking-summary-location-note { margin-top: 2px; color: var(--muted); font-size: 13px; white-space: pre-line; }
 .booking-summary-pricing { padding: var(--booking-panel-padding); }
 .booking-price { display: grid; gap: 8px; font-size: 14px; }
 .booking-price > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }

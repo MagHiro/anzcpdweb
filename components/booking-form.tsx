@@ -5,13 +5,16 @@ import Link from "next/link";
 import { createBookingCheckoutAction, previewBookingPromoAction, type BookingActionState } from "@/server/actions/booking";
 import { ActivityDetailIcon, Button, Field, FormNotice, TextInput } from "@/components/ui";
 import type { PromoQuote } from "@/server/bookings/promos";
-import { ArrowRight, CloseIcon } from "@/components/icon";
+import { ArrowRight, CloseIcon, Video } from "@/components/icon";
 import { Turnstile } from "@/components/turnstile";
 import { getIdentifierLabel, getCpdLabel } from "@/lib/domain/countries";
 import { formatMoney } from "@/lib/utils";
 import { VisitorTime } from "@/components/visitor-time";
 
-export type BookingClass = Pick<NonNullable<import("@/server/catalogue/queries").PublicClass>, "slug" | "country" | "title" | "startAt" | "timezone" | "deliveryFormat" | "cpdUnitType" | "cpdUnitAmount" | "priceMinorUnits" | "currency" | "professionalIdentifierRequired">;
+export type BookingClass = Pick<NonNullable<import("@/server/catalogue/queries").PublicClass>,
+  "slug" | "country" | "title" | "startAt" | "timezone" | "deliveryFormat" | "venueName" | "venueAddress" |
+  "cpdUnitType" | "cpdUnitAmount" | "priceMinorUnits" | "currency" | "professionalIdentifierRequired"
+>;
 const initialState: BookingActionState = { ok: false };
 
 type AppliedPromo = ({ code: string } | { linkToken: string }) & { quote: PromoQuote };
@@ -70,6 +73,8 @@ export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedProm
   useEffect(() => { if (state.ok && state.checkoutUrl) window.location.assign(state.checkoutUrl); }, [state]);
   useEffect(() => { if (review && !dialog.current?.open) dialog.current?.showModal(); }, [review]);
   const cpd = getCpdLabel(classRecord.cpdUnitType, classRecord.cpdUnitAmount);
+  const venueName = classRecord.venueName?.trim();
+  const venueAddress = classRecord.venueAddress?.trim();
   const amount = promo?.quote.amount ?? classRecord.priceMinorUnits;
   const currency = promo?.quote.currency ?? classRecord.currency;
   const free = amount === 0;
@@ -127,6 +132,21 @@ export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedProm
         <h2 id="booking-class-title">{classRecord.title}</h2>
         <div className="booking-summary-meta">
           <div><ActivityDetailIcon kind="calendar" /><VisitorTime {...classTime} /></div>
+          {classRecord.deliveryFormat !== "ONLINE" && <div>
+            <ActivityDetailIcon kind="location" />
+            <div>
+              <p>{venueName || "In person"}</p>
+              {venueAddress && venueAddress !== venueName && <p className="booking-summary-location-note">{venueAddress}</p>}
+              {!venueName && !venueAddress && <p className="booking-summary-location-note">Venue details will be provided after booking.</p>}
+            </div>
+          </div>}
+          {classRecord.deliveryFormat !== "IN_PERSON" && <div>
+            <Video className="mt-0.5" />
+            <div>
+              <p>{classRecord.deliveryFormat === "HYBRID" ? "Also available online" : "Online"}</p>
+              <p className="booking-summary-location-note">Joining details are shared after booking.</p>
+            </div>
+          </div>}
           {cpd && <div><ActivityDetailIcon kind="clock" /><span>{cpd}</span></div>}
         </div>
       </div>
