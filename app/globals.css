@@ -272,6 +272,11 @@ input, select, textarea { font: inherit; }
 .class-description a { color: var(--forest); text-decoration: underline; text-underline-offset: .18em; }
 .class-description blockquote { border-inline-start: 2px solid var(--line); padding-inline-start: 1em; }
 .class-description pre { overflow-x: auto; }
+.class-description-table { overflow-x: auto; }
+.class-description-table table { width: 100%; min-width: 30rem; font-size: .9375em; line-height: 1.5; }
+.class-description-table :is(th, td) { padding: .65em .75em; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.class-description-table th { color: var(--forest); font-weight: 600; }
+.class-description-table tbody tr:last-child td { border-bottom: 0; }
 .class-detail-context { font-size: 14px; color: var(--muted); }
 .academy-site .class-presenter h3 { font-size: 18px; line-height: 1.3; font-weight: 500; }
 .class-presenter-person p { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--muted); }

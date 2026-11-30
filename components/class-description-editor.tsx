@@ -9,7 +9,7 @@ export function ClassDescriptionEditor({ initialText = "", error }: { initialTex
   const [showPreview, setShowPreview] = useState(false);
 
   return <div className="grid min-w-0 gap-3 sm:col-span-2">
-    <Field label="Full description" hint="Markdown supports headings, lists, bold text and links. HTML is not rendered. Avoid copying large third-party passages." required error={error}>
+    <Field label="Full description" hint="Markdown supports headings, lists, tables, bold text and links. HTML is not rendered. Avoid copying large third-party passages." required error={error}>
       <TextArea name="fullDescription" value={text} onChange={event => setText(event.target.value)} maxLength={20_000} required className="min-h-40" />
     </Field>
     <details onToggle={event => setShowPreview(event.currentTarget.open)} className="rounded-lg border border-[var(--line)] px-4">
