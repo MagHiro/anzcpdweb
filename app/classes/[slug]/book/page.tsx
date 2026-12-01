@@ -34,8 +34,6 @@ export default async function BookClassPage({ params, searchParams }: {
     venueName: record.venueName,
     venueAddress: record.venueAddress,
     timezone: record.timezone,
-    cpdUnitType: record.cpdUnitType,
-    cpdUnitAmount: record.cpdUnitAmount,
     priceMinorUnits: record.priceMinorUnits,
     currency: record.currency,
     professionalIdentifierRequired: record.professionalIdentifierRequired,

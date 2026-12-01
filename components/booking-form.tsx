@@ -7,13 +7,13 @@ import { ActivityDetailIcon, Button, Field, FormNotice, TextInput } from "@/comp
 import type { PromoQuote } from "@/server/bookings/promos";
 import { ArrowRight, CloseIcon, Video } from "@/components/icon";
 import { Turnstile } from "@/components/turnstile";
-import { getIdentifierLabel, getCpdLabel } from "@/lib/domain/countries";
+import { getIdentifierLabel } from "@/lib/domain/countries";
 import { formatMoney } from "@/lib/utils";
 import { VisitorTime } from "@/components/visitor-time";
 
 export type BookingClass = Pick<NonNullable<import("@/server/catalogue/queries").PublicClass>,
   "slug" | "country" | "title" | "startAt" | "timezone" | "deliveryFormat" | "venueName" | "venueAddress" |
-  "cpdUnitType" | "cpdUnitAmount" | "priceMinorUnits" | "currency" | "professionalIdentifierRequired"
+  "priceMinorUnits" | "currency" | "professionalIdentifierRequired"
 >;
 const initialState: BookingActionState = { ok: false };
 
@@ -72,7 +72,6 @@ export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedProm
   const [idempotencyKey] = useState(() => typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : "00000000-0000-4000-8000-000000000000");
   useEffect(() => { if (state.ok && state.checkoutUrl) window.location.assign(state.checkoutUrl); }, [state]);
   useEffect(() => { if (review && !dialog.current?.open) dialog.current?.showModal(); }, [review]);
-  const cpd = getCpdLabel(classRecord.cpdUnitType, classRecord.cpdUnitAmount);
   const venueName = classRecord.venueName?.trim();
   const venueAddress = classRecord.venueAddress?.trim();
   const amount = promo?.quote.amount ?? classRecord.priceMinorUnits;
@@ -147,7 +146,6 @@ export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedProm
               <p className="booking-summary-location-note">Joining details are shared after booking.</p>
             </div>
           </div>}
-          {cpd && <div><ActivityDetailIcon kind="clock" /><span>{cpd}</span></div>}
         </div>
       </div>
       <div className="booking-summary-pricing">
