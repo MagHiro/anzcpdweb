@@ -41,9 +41,11 @@ function BookingPrice({ amount, currency, promo, review = false }: {
   </dl>;
 }
 
-export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedPromo, invalidPromoLink }: {
+export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, allowManualPromo, linkedPromo, invalidPromoLink }: {
   classRecord: BookingClass;
   siteKey?: string;
+  accountEmail?: string;
+  signInHref?: string;
   allowManualPromo: boolean;
   linkedPromo?: AppliedPromo;
   invalidPromoLink: boolean;
@@ -77,6 +79,8 @@ export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedProm
   const amount = promo?.quote.amount ?? classRecord.priceMinorUnits;
   const currency = promo?.quote.currency ?? classRecord.currency;
   const free = amount === 0;
+  const requiredEmail = promo?.quote.requiresAccount ? accountEmail : undefined;
+  const promoSignIn = signInHref && <span> For a previous-class discount, <Link className="underline" href={signInHref}>sign in with your registered email</Link>.</span>;
   const classTime = { startAt: new Date(classRecord.startAt).toISOString(), timezone: classRecord.timezone, allowConversion: classRecord.deliveryFormat === "ONLINE" };
   const busy = pending || state.ok;
   const closeReview = () => { if (!busy) dialog.current?.close(); };
@@ -155,15 +159,19 @@ export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedProm
     </aside>
     <div className="booking-form-main">
     <FormNotice>{reviewError || state.error}</FormNotice>
-    {invalidPromoLink && <FormNotice tone="info">This promo link is unavailable. No discount has been applied from the link.</FormNotice>}
+    {invalidPromoLink && <FormNotice tone="info">This promo link is unavailable. No discount has been applied from the link.{promoSignIn}</FormNotice>}
     <section className="booking-form-section" aria-labelledby="attendee-heading">
       <h2 id="attendee-heading">Attendee details</h2>
       <p className="booking-section-intro">We’ll send the booking confirmation and receipt to this email address.</p>
       <div className="booking-attendee-fields">
         <Field label="Full name" required error={state.fieldErrors?.fullName}><TextInput name="fullName" autoComplete="name" required /></Field>
         <Field label={`${getIdentifierLabel(classRecord.country)}${classRecord.professionalIdentifierRequired ? "" : " (optional)"}`} required={classRecord.professionalIdentifierRequired} error={state.fieldErrors?.professionalIdentifier}><TextInput name="professionalIdentifier" inputMode={classRecord.country === "AU" ? "numeric" : "text"} placeholder={classRecord.country === "AU" ? "123456" : "IAA-12345"} required={classRecord.professionalIdentifierRequired} /></Field>
-        <Field label="Email address" required error={state.fieldErrors?.email}><TextInput name="email" type="email" autoComplete="email" required placeholder="you@example.com" /></Field>
-        <Field label="Confirm email address" required error={state.fieldErrors?.emailConfirmation}><TextInput name="emailConfirmation" type="email" autoComplete="email" required /></Field>
+        <Field label="Email address" hint={requiredEmail ? "This discount is linked to your signed-in email." : undefined} required error={state.fieldErrors?.email}>
+          <TextInput key={requiredEmail ?? "email"} name="email" type="email" autoComplete="email" required placeholder="you@example.com" defaultValue={requiredEmail} readOnly={Boolean(requiredEmail)} />
+        </Field>
+        <Field label="Confirm email address" required error={state.fieldErrors?.emailConfirmation}>
+          <TextInput key={requiredEmail ?? "emailConfirmation"} name="emailConfirmation" type="email" autoComplete="email" required defaultValue={requiredEmail} readOnly={Boolean(requiredEmail)} />
+        </Field>
       </div>
     </section>
     {(promo || allowManualPromo) && <section className="booking-promo" aria-label="Promo discount">
@@ -180,6 +188,7 @@ export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedProm
           {promoPending ? "Checking…" : "Apply"}
         </Button>
       </div>}
+      {!promo && promoError && promoSignIn && <p className="text-sm">{promoSignIn}</p>}
     </section>}
     <section className="booking-form-section booking-agreements" aria-labelledby="confirmation-heading">
       <h2 id="confirmation-heading">Booking terms</h2>
@@ -187,7 +196,7 @@ export function BookingForm({ classRecord, siteKey, allowManualPromo, linkedProm
         <label><input type="checkbox" name="termsAccepted" required /><span>I agree to the <Link href="/terms" target="_blank">terms</Link>.</span></label>
         <label><input type="checkbox" name="refundPolicyAccepted" required /><span>I acknowledge the <Link href="/refund-policy" target="_blank">refund and cancellation policy</Link>.</span></label>
       </div>
-      <label className="booking-account-option"><input type="checkbox" name="createAccountRequested" /><span>Create an account to manage my bookings.<small>We’ll email a setup link after {free ? "confirmation" : "payment"}.</small></span></label>
+      {!accountEmail && <label className="booking-account-option"><input type="checkbox" name="createAccountRequested" /><span>Create an account to manage my bookings.<small>We’ll email a setup link after {free ? "confirmation" : "payment"}.</small></span></label>}
     </section>
     <div className="booking-form-footer">
       <Turnstile key={turnstileAttempt} siteKey={siteKey} onToken={setTurnstileToken} compactOnNarrowScreens />

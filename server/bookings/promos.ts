@@ -1,9 +1,10 @@
-import { and, eq, gt, lte, sql } from "drizzle-orm";
-import { bookings, classPromoCodes, payments, type classes } from "@/db/schema";
+import { and, eq, exists, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { bookings, classPromoCodes, payments, user, type classes } from "@/db/schema";
 import type { Database } from "@/lib/db";
 
-export type PromoQuote = { promoCodeId: string; discountMinorUnits: number; amount: number; currency: string };
+export type PromoQuote = { promoCodeId: string; discountMinorUnits: number; amount: number; currency: string; requiresAccount: boolean };
 export type PromoInput = { code: string } | { linkToken: string };
+export type PromoAccount = { userId: string; bookingEmail?: string };
 
 export class BookingQuoteError extends Error {}
 
@@ -22,15 +23,26 @@ export async function getBookingPromo(
   db: Pick<Database, "select">,
   activity: Pick<typeof classes.$inferSelect, "id" | "promoMode" | "priceMinorUnits" | "currency">,
   input: PromoInput,
-  now = new Date(),
+  { now = new Date(), account }: { now?: Date; account?: PromoAccount } = {},
 ) {
   if (activity.promoMode === "DISABLED" || ("code" in input && activity.promoMode !== "CODE_AND_LINK")) return null;
+
+  const qualifyingBooking = account && db.select({ id: bookings.id }).from(user)
+    .innerJoin(bookings, eq(sql`lower(${bookings.email})`, sql`lower(${user.email})`))
+    .where(and(
+      eq(user.id, account.userId),
+      eq(user.emailVerified, true),
+      account.bookingEmail === undefined ? undefined : eq(sql`lower(${user.email})`, account.bookingEmail.toLowerCase()),
+      eq(bookings.classId, classPromoCodes.requiredClassId),
+      inArray(bookings.status, ["CONFIRMED", "PARTIALLY_REFUNDED"]),
+    ));
 
   const [promo] = await db.select({
     id: classPromoCodes.id,
     code: classPromoCodes.code,
     type: classPromoCodes.discountType,
     value: classPromoCodes.discountValue,
+    requiredClassId: classPromoCodes.requiredClassId,
   })
     .from(classPromoCodes)
     .where(and(
@@ -39,6 +51,7 @@ export async function getBookingPromo(
       eq(classPromoCodes.isActive, true),
       lte(classPromoCodes.validFrom, now),
       gt(classPromoCodes.validUntil, now),
+      or(isNull(classPromoCodes.requiredClassId), qualifyingBooking && exists(qualifyingBooking)),
       sql`(${classPromoCodes.maxUses} IS NULL OR ${promoUsageCount} < ${classPromoCodes.maxUses})`,
     ))
     .limit(1);
@@ -50,6 +63,6 @@ export async function getBookingPromo(
   const amount = activity.priceMinorUnits - discountMinorUnits;
   // Stripe's minimum card charge is 50 cents in AUD and NZD.
   if (discountMinorUnits === 0 || (amount > 0 && amount < 50)) return null;
-  const quote: PromoQuote = { promoCodeId: promo.id, discountMinorUnits, amount, currency: activity.currency };
+  const quote: PromoQuote = { promoCodeId: promo.id, discountMinorUnits, amount, currency: activity.currency, requiresAccount: promo.requiredClassId !== null };
   return { quote, code: promo.code };
 }

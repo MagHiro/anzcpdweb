@@ -278,6 +278,7 @@ export const classEmailCampaigns = pgTable("class_email_campaigns", {
 export const classPromoCodes = pgTable("class_promo_codes", {
   id: uuid("id").defaultRandom().primaryKey(),
   classId: uuid("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+  requiredClassId: uuid("required_class_id").references(() => classes.id, { onDelete: "restrict" }),
   code: text("code").notNull(),
   linkToken: uuid("link_token").notNull().defaultRandom(),
   discountType: promoDiscountTypeEnum("discount_type").notNull(),
@@ -293,6 +294,7 @@ export const classPromoCodes = pgTable("class_promo_codes", {
   check("class_promo_codes_validity", sql`${table.validUntil} > ${table.validFrom}`),
   check("class_promo_codes_discount", sql`${table.discountValue} > 0 AND (${table.discountType} <> 'PERCENT' OR ${table.discountValue} <= 100)`),
   check("class_promo_codes_max_uses_positive", sql`${table.maxUses} > 0`),
+  check("class_promo_codes_required_class_differs", sql`${table.requiredClassId} <> ${table.classId}`),
 ]);
 
 export const classMedia = pgTable(

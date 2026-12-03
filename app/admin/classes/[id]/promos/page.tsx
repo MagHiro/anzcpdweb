@@ -1,11 +1,12 @@
-import { desc, eq, getTableColumns } from "drizzle-orm";
+import { asc, desc, eq, getTableColumns, ne } from "drizzle-orm";
 import { notFound, redirect } from "next/navigation";
 import { AdminClassNav } from "@/components/admin-class-nav";
 import { AdminPageHeading } from "@/components/admin-page-heading";
 import { ClassPromoForm, ClassPromoModeForm } from "@/components/admin-promo-forms";
-import { classPromoCodes } from "@/db/schema";
+import { classes, classPromoCodes } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { getServerEnv } from "@/lib/env";
+import { formatDateTime } from "@/lib/utils";
 import { uuidSchema } from "@/lib/validation";
 import { getAdminClassById } from "@/server/catalogue/queries";
 import { getAdminSessionOrNull } from "@/server/auth/session";
@@ -18,8 +19,16 @@ export default async function ClassPromosPage({ params }: { params: Promise<{ id
   const row = await getAdminClassById(id);
   if (!row) notFound();
   const { slug, title, currency, timezone, promoMode } = row.class;
-  const promos = await getDb().select({ ...getTableColumns(classPromoCodes), usageCount: promoUsageCount })
-    .from(classPromoCodes).where(eq(classPromoCodes.classId, id)).orderBy(desc(classPromoCodes.createdAt));
+  const db = getDb();
+  const [promos, otherClasses] = await Promise.all([
+    db.select({ ...getTableColumns(classPromoCodes), usageCount: promoUsageCount })
+      .from(classPromoCodes).where(eq(classPromoCodes.classId, id)).orderBy(desc(classPromoCodes.createdAt)),
+    db.select({ id: classes.id, title: classes.title, startAt: classes.startAt, timezone: classes.timezone })
+      .from(classes).where(ne(classes.id, id)).orderBy(desc(classes.startAt), asc(classes.title)),
+  ]);
+  const previousClasses = otherClasses.map(activity => ({
+    id: activity.id, label: `${activity.title} — ${formatDateTime(activity.startAt, activity.timezone)}`,
+  }));
   const origin = getServerEnv().APP_URL;
 
   return <div>
@@ -32,7 +41,7 @@ export default async function ClassPromosPage({ params }: { params: Promise<{ id
       </section>
       <section className="admin-detail-panel">
         <h2>Create a promo code</h2>
-        <ClassPromoForm classId={id} currency={currency} timezone={timezone} />
+        <ClassPromoForm classId={id} currency={currency} timezone={timezone} previousClasses={previousClasses} />
       </section>
       {promos.map(promo => {
         const link = new URL(`/classes/${slug}/book`, origin);
@@ -42,7 +51,7 @@ export default async function ClassPromosPage({ params }: { params: Promise<{ id
           <p className="mt-2 text-sm text-[var(--muted)]">
             {promo.usageCount}{promo.maxUses !== null ? ` of ${promo.maxUses}` : ""} uses booked or reserved
           </p>
-          <ClassPromoForm classId={id} currency={currency} timezone={timezone} promo={promo} link={link.toString()} />
+          <ClassPromoForm classId={id} currency={currency} timezone={timezone} previousClasses={previousClasses} promo={promo} link={link.toString()} />
         </section>;
       })}
     </div>

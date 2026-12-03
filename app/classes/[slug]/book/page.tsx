@@ -8,6 +8,7 @@ import { getServerEnv } from "@/lib/env";
 import { slugSchema, uuidSchema } from "@/lib/validation";
 import { getDb } from "@/lib/db";
 import { getBookingPromo } from "@/server/bookings/promos";
+import { getServerSession } from "@/server/auth/session";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,10 @@ export default async function BookClassPage({ params, searchParams }: {
     {back}<h1>This class can’t be booked right now</h1><p>Check the class page for the current status.</p>
   </header></Container></Section>;
   const token = uuidSchema.safeParse(promo);
-  const linked = token.success ? await getBookingPromo(getDb(), record, { linkToken: token.data }) : null;
+  const session = await getServerSession();
+  const account = session ? { userId: session.user.id } : undefined;
+  const linked = token.success ? await getBookingPromo(getDb(), record, { linkToken: token.data }, { account }) : null;
+  const signInReturn = `/classes/${slug}/book${token.success ? `?promo=${token.data}` : ""}`;
   const bookingClass = {
     slug: record.slug,
     country: record.country,
@@ -47,6 +51,8 @@ export default async function BookClassPage({ params, searchParams }: {
     </header>
     <BookingForm key={`${slug}:${token.success ? token.data : ""}`} classRecord={bookingClass}
       siteKey={getServerEnv().NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+      accountEmail={session?.user.email}
+      signInHref={session ? undefined : `/sign-in?next=${encodeURIComponent(signInReturn)}`}
       allowManualPromo={record.promoMode === "CODE_AND_LINK" && record.priceMinorUnits > 0}
       linkedPromo={linked && token.success ? { linkToken: token.data, quote: linked.quote } : undefined}
       invalidPromoLink={promo !== undefined && !linked} />

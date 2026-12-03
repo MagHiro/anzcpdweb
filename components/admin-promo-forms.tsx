@@ -23,10 +23,11 @@ export function ClassPromoModeForm({ classId, mode }: { classId: string; mode: t
   </form>;
 }
 
-export function ClassPromoForm({ classId, currency, timezone, promo, link }: {
+export function ClassPromoForm({ classId, currency, timezone, previousClasses, promo, link }: {
   classId: string;
   currency: string;
   timezone: string;
+  previousClasses: { id: string; label: string }[];
   promo?: typeof classPromoCodes.$inferSelect;
   link?: string;
 }) {
@@ -68,6 +69,12 @@ export function ClassPromoForm({ classId, currency, timezone, promo, link }: {
     </Field>
     <Field label="Maximum uses" hint="Leave blank for unlimited. Pending checkouts reserve a use; completed bookings count even if refunded." error={state.fieldErrors?.maxUses}>
       <TextInput name="maxUses" type="number" inputMode="numeric" min={1} max={2_147_483_647} step={1} placeholder="Unlimited" defaultValue={promo?.maxUses ?? ""} />
+    </Field>
+    <Field label="Required previous class" hint="Customers must sign in with the email on a confirmed or partially refunded booking for this class." error={state.fieldErrors?.requiredClassId}>
+      <Select name="requiredClassId" defaultValue={promo?.requiredClassId ?? ""}>
+        <option value="">No class requirement</option>
+        {previousClasses.map(activity => <option key={activity.id} value={activity.id}>{activity.label}</option>)}
+      </Select>
     </Field>
     {link && <div className="flex flex-wrap items-end gap-3 sm:col-span-2">
       <Field label="Booking link" className="min-w-0 flex-1">

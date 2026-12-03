@@ -32,7 +32,9 @@ export async function previewBookingPromoAction(classSlug: string, promoCode: st
   if (!allowed) return { error: "Too many promo attempts. Please wait a few minutes and try again." };
   const activity = await getPublishedClassBySlug(slug.data);
   if (!activity?.isBookingOpen) return { error: unavailablePromo };
-  const promo = await getBookingPromo(getDb(), activity, { code: code.data });
+  const session = await getServerSession();
+  const account = session ? { userId: session.user.id } : undefined;
+  const promo = await getBookingPromo(getDb(), activity, { code: code.data }, { account });
   return promo ? { quote: promo.quote } : { error: unavailablePromo };
 }
 

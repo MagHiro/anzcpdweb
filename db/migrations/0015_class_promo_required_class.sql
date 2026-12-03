@@ -1,0 +1,3 @@
+ALTER TABLE "class_promo_codes" ADD COLUMN "required_class_id" uuid;--> statement-breakpoint
+ALTER TABLE "class_promo_codes" ADD CONSTRAINT "class_promo_codes_required_class_id_classes_id_fk" FOREIGN KEY ("required_class_id") REFERENCES "public"."classes"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "class_promo_codes" ADD CONSTRAINT "class_promo_codes_required_class_differs" CHECK ("class_promo_codes"."required_class_id" <> "class_promo_codes"."class_id");

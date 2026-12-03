@@ -11,7 +11,7 @@ import { getStripe } from "@/server/payments/stripe";
 import { stripeIntegrationMetadata } from "@/server/payments/integration";
 import { assertBookingTransition } from "@/server/bookings/transitions";
 import { enqueuePaymentReceipt } from "@/server/payments/receipts";
-import { BookingQuoteError, getBookingPromo, unavailablePromo, type PromoInput } from "@/server/bookings/promos";
+import { BookingQuoteError, getBookingPromo, unavailablePromo, type PromoAccount, type PromoInput } from "@/server/bookings/promos";
 
 const reservationStatuses = ["PENDING_PAYMENT", "PAYMENT_PROCESSING"] as const;
 const seatHoldingStatuses = ["CONFIRMED", "PARTIALLY_REFUNDED"] as const;
@@ -45,9 +45,9 @@ function assertExpectedPrice(input: CreateCheckoutInput, price: { amountSnapshot
   }
 }
 
-async function getCheckoutPrice(tx: Transaction, activity: typeof classes.$inferSelect, input: CreateCheckoutInput, now: Date) {
+async function getCheckoutPrice(tx: Transaction, activity: typeof classes.$inferSelect, input: CreateCheckoutInput, now: Date, account?: PromoAccount) {
   // The class lock serializes the limit check with the booking and payment inserts.
-  const promo = input.promo ? await getBookingPromo(tx, activity, input.promo, now) : null;
+  const promo = input.promo ? await getBookingPromo(tx, activity, input.promo, { now, account }) : null;
   if (input.promo && !promo) throw new BookingQuoteError(unavailablePromo);
   const price = {
     amountSnapshot: promo?.quote.amount ?? activity.priceMinorUnits,
@@ -83,6 +83,7 @@ export async function refreshCapacityStatus(tx: QueryExecutor, classId: string, 
 
 export async function createBookingCheckout(input: CreateCheckoutInput, admin?: { actorId: string; mode: "LINK" | "VERIFIED"; reference?: string }) {
   const db = getDb();
+  const promoAccount = !admin && input.userId ? { userId: input.userId, bookingEmail: input.email } : undefined;
   if (admin) {
     const [account] = await db.select({ id: user.id }).from(user).where(eq(user.email, input.email.toLowerCase())).limit(1);
     input = { ...input, userId: account?.id, createAccountRequested: !account };
@@ -127,7 +128,7 @@ export async function createBookingCheckout(input: CreateCheckoutInput, admin?: 
           if (!classRecord.seatCapacity || seats >= classRecord.seatCapacity) throw new Error("This class has sold out. Please return to the class page for the latest availability.");
         }
         if (input.promo || alreadyCreated.promoCodeId) {
-          const price = await getCheckoutPrice(tx, classRecord, input, now);
+          const price = await getCheckoutPrice(tx, classRecord, input, now, promoAccount);
           if (price.promoCodeId !== alreadyCreated.promoCodeId || price.amountSnapshot !== alreadyCreated.amountSnapshot || price.currencySnapshot !== alreadyCreated.currencySnapshot || price.discountMinorUnits !== alreadyCreated.discountMinorUnits) {
             throw new BookingQuoteError("The booking price or promo has changed. Refresh the booking page and review the latest total before continuing.");
           }
@@ -161,7 +162,7 @@ export async function createBookingCheckout(input: CreateCheckoutInput, admin?: 
     const identifier = input.professionalIdentifier?.trim() || null;
     const identifierValidation = professionalIdentifierSchema(classRecord.country, classRecord.professionalIdentifierRequired).safeParse(identifier ?? "");
     if (!identifierValidation.success) throw new Error(identifierValidation.error.issues[0]?.message ?? "Enter the professional identifier in the requested format.");
-    const price = await getCheckoutPrice(tx, classRecord, input, now);
+    const price = await getCheckoutPrice(tx, classRecord, input, now, promoAccount);
     const confirmed = price.amountSnapshot === 0 || admin?.mode === "VERIFIED";
     const [booking] = await tx
       .insert(bookings)

@@ -129,7 +129,7 @@ describe.skipIf(!process.env.DATABASE_URL)("financial service regression tests",
     };
     tokenEmails.push(input.email);
     const link = { linkToken: promo.linkToken };
-    await expect(getBookingPromo(db, activity, link, promo.validUntil)).resolves.toBeNull();
+    await expect(getBookingPromo(db, activity, link, { now: promo.validUntil })).resolves.toBeNull();
     await expect(createBookingCheckout({ ...input, promo: { code: promo.code } })).rejects.toThrow(/promo is unavailable/);
     await db.update(classes).set({ promoMode: "DISABLED" }).where(eq(classes.id, activity.id));
     await expect(createBookingCheckout({ ...input, promo: link })).rejects.toThrow(/promo is unavailable/);
@@ -153,6 +153,53 @@ describe.skipIf(!process.env.DATABASE_URL)("financial service regression tests",
     } finally {
       stripeMock.mockRestore();
     }
+  });
+
+  it("restricts a promo to verified accounts with a confirmed booking email on the required class", async () => {
+    const { record: requiredClass, booking: previousBooking } = await fixture("PENDING_PAYMENT");
+    const { record: target, booking: otherBooking } = await fixture("CANCELLED");
+    const [activity] = await db.update(classes).set({ promoMode: "CODE_AND_LINK" }).where(eq(classes.id, target.id)).returning();
+    const [promo] = await db.insert(classPromoCodes).values({
+      classId: activity.id, requiredClassId: requiredClass.id, code: "RETURN100", discountType: "PERCENT", discountValue: 100,
+      validFrom: activity.bookingOpensAt, validUntil: activity.bookingClosesAt,
+    }).returning();
+    const email = `return-${randomUUID()}@example.com`;
+    const otherEmail = `different-${randomUUID()}@example.com`;
+    const owner = { id: randomUUID(), name: "Returning attendee", email, emailVerified: true };
+    const other = { id: randomUUID(), name: "Different attendee", email: otherEmail, emailVerified: true };
+    userIds.push(owner.id, other.id);
+    tokenEmails.push(email);
+    await db.insert(user).values([owner, other]);
+    await db.update(bookings).set({ email: email.toUpperCase() }).where(eq(bookings.id, previousBooking.id));
+    await db.update(bookings).set({ email: otherEmail, status: "CONFIRMED" }).where(eq(bookings.id, otherBooking.id));
+    const code = { code: promo.code };
+    const link = { linkToken: promo.linkToken };
+    const account = { userId: owner.id };
+    await expect(getBookingPromo(db, activity, code, { account })).resolves.toBeNull();
+    await db.update(bookings).set({ status: "CONFIRMED" }).where(eq(bookings.id, previousBooking.id));
+    await db.update(classes).set({ unlimitedCapacity: true }).where(eq(classes.id, activity.id));
+
+    for (const source of [code, link]) {
+      await expect(getBookingPromo(db, activity, source)).resolves.toBeNull();
+      await expect(getBookingPromo(db, activity, source, { account: { userId: other.id } })).resolves.toBeNull();
+      await expect(getBookingPromo(db, activity, source, { account })).resolves.toMatchObject({ quote: { amount: 0, requiresAccount: true } });
+    }
+    const input = { classSlug: activity.slug, fullName: owner.name, email, promo: link, createAccountRequested: false, termsAcceptedAt: new Date(), refundPolicyAcceptedAt: new Date(), idempotencyKey: randomUUID() };
+    await expect(createBookingCheckout(input)).rejects.toThrow(/promo is unavailable/);
+    await expect(createBookingCheckout({ ...input, ...account, email: otherEmail })).rejects.toThrow(/promo is unavailable/);
+    await expect(createBookingCheckout({ ...input, userId: other.id })).rejects.toThrow(/promo is unavailable/);
+    await db.update(user).set({ emailVerified: false }).where(eq(user.id, owner.id));
+    await expect(createBookingCheckout({ ...input, ...account })).rejects.toThrow(/promo is unavailable/);
+    await db.update(user).set({ emailVerified: true }).where(eq(user.id, owner.id));
+    await db.update(bookings).set({ status: "REFUNDED" }).where(eq(bookings.id, previousBooking.id));
+    await expect(createBookingCheckout({ ...input, ...account })).rejects.toThrow(/promo is unavailable/);
+    await db.update(bookings).set({ status: "PARTIALLY_REFUNDED" }).where(eq(bookings.id, previousBooking.id));
+    const result = await createBookingCheckout({ ...input, ...account });
+    bookingIds.push(result.booking.id);
+    expect(result.booking).toMatchObject({ status: "CONFIRMED", promoCodeId: promo.id, discountMinorUnits: 10000, userId: owner.id, email });
+    // Remove the requirement through normal promo configuration without changing the redeemed booking.
+    await db.update(classPromoCodes).set({ requiredClassId: null }).where(eq(classPromoCodes.id, promo.id));
+    await expect(getBookingPromo(db, activity, link)).resolves.toMatchObject({ quote: { requiresAccount: false } });
   });
 
   it("shares the promo cap between links and manual codes and serializes the last use", async () => {
