@@ -152,7 +152,7 @@ export async function deliverRenderedEmail(email: string, rendered: { subject: s
       text: rendered.text,
       attachments,
     });
-    if (!result.accepted.length) throw new Error("SMTP did not accept the recipient.");
+    if (!result.accepted?.length) throw new Error("SMTP did not accept the recipient.");
     return;
   }
 
