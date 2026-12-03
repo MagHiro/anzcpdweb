@@ -261,6 +261,7 @@ export const classEmailDrafts = pgTable("class_email_drafts", {
   classId: uuid("class_id").primaryKey().references(() => classes.id, { onDelete: "cascade" }),
   subject: text("subject").notNull(),
   design: jsonb("design").notNull(),
+  fullWidth: boolean("full_width").notNull().default(false),
   attachmentIds: uuid("attachment_ids").array().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });

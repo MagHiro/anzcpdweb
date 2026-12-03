@@ -99,6 +99,13 @@
       "when": 1796271442269,
       "tag": "0013_class_email_builder",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796277486788,
+      "tag": "0014_class_email_full_width",
+      "breakpoints": true
     }
   ]
 }

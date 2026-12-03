@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { getServerEnv, isEmailProviderConfigured } from "@/lib/env";
 import { isSameOrigin } from "@/lib/security/origin";
 import { unknownClassEmailToken } from "@/lib/class-email-tokens";
+import { fullWidthClassEmail } from "@/lib/class-email-width";
 import { requestAdmin } from "@/server/auth/admin-request";
 import { classEmailAttachments, classEmailBuilderRequest, classEmailParticipantValues, classEmailRecipients, classEmailValues } from "@/server/email/class-email-builder";
 import { renderClassBuilderEmail } from "@/server/email/render";
@@ -33,7 +34,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!activity) return error("Class not found.", 404);
 
   if (data.action === "save") {
-    const draft = { subject: data.subject, design: data.design, attachmentIds: data.attachmentIds, updatedAt: new Date() };
+    const draft = { subject: data.subject, design: data.design, attachmentIds: data.attachmentIds, fullWidth: data.fullWidth, updatedAt: new Date() };
     await db.insert(classEmailDrafts).values({ classId, ...draft }).onConflictDoUpdate({ target: classEmailDrafts.classId, set: draft });
     return Response.json({ success: true });
   }
@@ -43,12 +44,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isEmailProviderConfigured(getServerEnv())) return error("Email delivery is not configured.", 503);
   if (!await consumeRateLimit({ key: `class-email-builder:${admin.id}`, limit: 10, windowMs: 60_000 })) return error("Too many requests. Try again in a minute.", 429);
   const values = classEmailValues(activity);
+  const html = data.fullWidth ? fullWidthClassEmail(data.html) : data.html;
 
   if (data.action === "test") {
     try {
       const attachments = await classEmailAttachments(classId, data.attachmentIds);
       const sample = classEmailParticipantValues({ id: "00000000-0000-4000-8000-000000000000", email: data.email, fullName: "Sample Participant" });
-      const rendered = renderClassBuilderEmail({ ...data, subject: `[Test] ${data.subject}` }, { ...values, ...sample });
+      const rendered = renderClassBuilderEmail({ html, subject: `[Test] ${data.subject}` }, { ...values, ...sample });
       await deliverRenderedEmail(data.email, rendered, attachments);
       return Response.json({ success: true });
     } catch (cause) {
@@ -70,7 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       try { await classEmailAttachments(classId, data.attachmentIds); }
       catch (cause) { return error(cause instanceof Error ? cause.message : "Check the selected PDFs.", 422); }
 
-      await tx.insert(classEmailCampaigns).values({ id: data.campaignId, classId, subject: data.subject, html: data.html, attachmentIds: data.attachmentIds, classValues: values });
+      await tx.insert(classEmailCampaigns).values({ id: data.campaignId, classId, subject: data.subject, html, attachmentIds: data.attachmentIds, classValues: values });
       for (let offset = 0; offset < recipients.length; offset += 100) {
         await tx.insert(emailOutbox).values(recipients.slice(offset, offset + 100).map(recipient => ({
           dedupeKey: `class-builder:${data.campaignId}:${recipient.email}`,

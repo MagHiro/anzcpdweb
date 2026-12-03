@@ -8,9 +8,10 @@ import { formatDateTime, makePublicBookingReference } from "@/lib/utils";
 import { materialAttachments } from "./resource-attachments";
 
 const attachmentIds = z.array(z.uuid()).max(MAX_PDF_BATCH_FILES).refine(ids => new Set(ids).size === ids.length);
-const message = z.object({ subject: z.string().trim().min(1).max(240), html: z.string().trim().min(1).max(750_000), attachmentIds });
+const fullWidth = z.boolean().default(false);
+const message = z.object({ subject: z.string().trim().min(1).max(240), html: z.string().trim().min(1).max(750_000), attachmentIds, fullWidth });
 export const classEmailBuilderRequest = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("save"), subject: z.string().trim().max(240), design: z.object({ body: z.object({ rows: z.array(z.unknown()) }).passthrough() }).passthrough(), attachmentIds }),
+  z.object({ action: z.literal("save"), subject: z.string().trim().max(240), design: z.object({ body: z.object({ rows: z.array(z.unknown()) }).passthrough() }).passthrough(), attachmentIds, fullWidth }),
   message.extend({ action: z.literal("test"), email: z.email().max(254) }),
   message.extend({ action: z.literal("send"), campaignId: z.uuid(), recipientCount: z.number().int().positive() }),
 ]);

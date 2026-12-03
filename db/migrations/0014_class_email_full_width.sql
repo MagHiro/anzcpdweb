@@ -1,0 +1,1 @@
+ALTER TABLE "class_email_drafts" ADD COLUMN "full_width" boolean DEFAULT false NOT NULL;
