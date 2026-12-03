@@ -1,0 +1,4 @@
+export const MAX_PDF_BYTES = 5 * 1024 * 1024;
+export const MAX_PDF_BATCH_BYTES = 18 * 1024 * 1024;
+export const MAX_PDF_BATCH_FILES = 20;
+export const MAX_RESOURCE_REQUEST_BYTES = MAX_PDF_BATCH_BYTES + 1024 * 1024;

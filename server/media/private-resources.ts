@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { MAX_PDF_BYTES } from "@/lib/class-resource-limits";
 
 const root = path.join(process.cwd(), "private", "resources");
 function filePath(key: string) {
@@ -8,7 +9,7 @@ function filePath(key: string) {
   return path.join(root, key);
 }
 export async function storePrivatePdf(file: File) {
-  if (!file.size || file.size > 5 * 1024 * 1024 || file.type !== "application/pdf") throw new Error("Upload a PDF of 5 MB or smaller.");
+  if (!file.size || file.size > MAX_PDF_BYTES || file.type !== "application/pdf") throw new Error("Choose a PDF up to 5 MB.");
   const bytes = Buffer.from(await file.arrayBuffer());
   if (bytes.subarray(0, 5).toString() !== "%PDF-") throw new Error("The file is not a PDF.");
   const key = `${randomUUID()}.pdf`;

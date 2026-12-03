@@ -18,9 +18,10 @@ describe("class participant emails", () => {
     expect(result.html).toContain("Tahoma");
     expect(result.html).toContain("Ethics workshop");
     expect(result.html).not.toContain("<script>");
-    expect(result.text).toContain("Sign in to your account");
+    expect(result.text).toContain("My bookings");
     expect(result.html).toContain("https://example.com/account/bookings");
-    expect(result.text).toContain(template === "MATERIALS" ? "The materials are" : template === "RECORDING" ? "The recording is" : "The materials and recording are");
+    expect(result.text.includes("attached the class materials as PDFs")).toBe(template !== "RECORDING");
+    expect(result.text.includes("watch")).toBe(template !== "MATERIALS");
   });
   it("requires exactly the resources each template shares", () => {
     for (const materials of [false, true]) for (const recording of [false, true]) {

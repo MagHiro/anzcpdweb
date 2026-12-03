@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
-import { account, bookings, categories, classes, user } from "@/db/schema";
+import { account, bookings, categories, classResources, classes, countries, user } from "@/db/schema";
 import { getDb } from "@/lib/db";
 
 test("class resources are draft by default and downloads require an active owned booking", async ({ page, playwright }) => {
@@ -10,6 +10,7 @@ test("class resources are draft by default and downloads require an active owned
   test.skip(!process.env.ADMIN_TEST_EMAIL || !process.env.ADMIN_TEST_PASSWORD || !process.env.DATABASE_URL, "Local credentials required");
   const db = getDb();
   const id = randomUUID(), password = `Test-${randomUUID()}`, email = `resources-${id}@example.com`;
+  await db.insert(countries).values({ code: "AU", name: "Australia", currency: "AUD", identifierType: "MARN", identifierLabel: "MARN", cpdUnitType: "POINTS", defaultTimezone: "Australia/Sydney", description: "Test" }).onConflictDoNothing();
   const [category] = await db.insert(categories).values({ country: "AU", name: "Resources test", slug: id }).returning();
   const [activity] = await db.insert(classes).values({ country: "AU", categoryId: category.id, title: "Resources test", slug: id, shortDescription: "Test", fullDescription: "Test", startAt: new Date(), endAt: new Date(Date.now() + 3600000), timezone: "Australia/Sydney", bookingOpensAt: new Date(), bookingClosesAt: new Date(), deliveryFormat: "ONLINE", priceMinorUnits: 0, currency: "AUD", unlimitedCapacity: true, status: "PUBLISHED" }).returning();
   await db.insert(user).values({ id, name: "Resource customer", email, emailVerified: true });
@@ -23,12 +24,27 @@ test("class resources are draft by default and downloads require an active owned
     expect((await page.request.post("/api/auth/login", { headers, data: { email: process.env.ADMIN_TEST_EMAIL, password: process.env.ADMIN_TEST_PASSWORD } })).ok()).toBe(true);
     expect((await customer.post("/api/auth/login", { headers, data: { email, password } })).ok()).toBe(true);
     await page.goto(`/admin/classes/${activity.id}`);
-    await expect(page.getByRole("heading", { name: "Materials and recordings", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Add materials & recordings", exact: true })).toHaveCount(0);
     await page.getByRole("navigation", { name: "Class workspace" }).getByRole("link", { name: "Materials & recordings" }).click();
     await expect(page).toHaveURL(`/admin/classes/${activity.id}/resources`);
-    await page.getByRole("textbox", { name: "Resource title", exact: true }).fill("Workshop notes");
-    await page.getByLabel("PDF file (up to 5 MB)").setInputFiles({ name: "notes.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%%EOF") });
-    await page.getByRole("button", { name: "Add draft resource" }).click();
+    await expect(page.getByRole("heading", { name: "Email participants" })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    const largePdf = Buffer.alloc(5 * 1024 * 1024);
+    largePdf.write("%PDF-1.4\n%%EOF");
+    const notes = { name: "Workshop notes.pdf", mimeType: "application/pdf", buffer: largePdf };
+    const worksheet = { name: "Worksheet.pdf", mimeType: "application/pdf", buffer: largePdf };
+    const picker = page.getByLabel("PDF files");
+    const uploadPanel = page.getByRole("region", { name: "Add materials & recordings" });
+    await picker.setInputFiles([notes, { ...worksheet, buffer: Buffer.from("Not a PDF") }]);
+    await page.getByRole("button", { name: "Add drafts", exact: true }).click();
+    await expect(uploadPanel.getByText(/Could not upload Worksheet\.pdf/)).toBeVisible();
+    expect(await db.select().from(classResources).where(eq(classResources.classId, activity.id))).toHaveLength(0);
+    await picker.setInputFiles([notes, worksheet]);
+    await expect(page.getByRole("list", { name: "Selected PDFs" })).toContainText("Worksheet.pdf");
+    await page.getByRole("button", { name: "Add drafts", exact: true }).click();
+    await expect(uploadPanel.getByText("2 drafts added.")).toBeVisible();
+    await expect(page.getByRole("link", { name: "Worksheet", exact: true })).toBeVisible();
     const preview = page.getByRole("link", { name: "Workshop notes", exact: true });
     await expect(preview).toBeVisible();
     const href = (await preview.getAttribute("href"))!;
@@ -38,6 +54,7 @@ test("class resources are draft by default and downloads require an active owned
     const resourceRow = page.getByRole("listitem").filter({ hasText: "Workshop notes" });
     await resourceRow.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(resourceRow.getByRole("button", { name: "Unpublish" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Send materials", exact: true })).toBeEnabled();
     const download = await customer.get(href);
     expect(download.status()).toBe(200);
     expect(download.headers()["cache-control"]).toContain("no-store");
@@ -48,10 +65,10 @@ test("class resources are draft by default and downloads require an active owned
     expect((await customer.post("/api/admin/class-resources", { headers, multipart: { classId: activity.id, action: "publish", resourceId: resourceId! } })).status()).toBe(403);
     await resourceRow.getByRole("button", { name: "Unpublish" }).click();
     await expect(resourceRow.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
-    await page.getByRole("textbox", { name: "Resource title", exact: true }).fill("Session replay");
-    await page.getByRole("combobox", { name: "Type", exact: true }).selectOption("RECORDING");
+    await page.getByRole("combobox", { name: "What are you adding?", exact: true }).selectOption("RECORDING");
+    await page.getByRole("textbox", { name: "Recording title", exact: true }).fill("Session replay");
     await page.getByRole("textbox", { name: "Recording URL" }).fill("https://video.example.com/private-replay");
-    await page.getByRole("button", { name: "Add draft resource" }).click();
+    await page.getByRole("button", { name: "Add draft", exact: true }).click();
     const recordingRow = page.getByRole("listitem").filter({ hasText: "Session replay" });
     await recordingRow.getByRole("button", { name: "Publish", exact: true }).click();
     await expect(recordingRow.getByRole("button", { name: "Unpublish" })).toBeVisible();
@@ -63,9 +80,12 @@ test("class resources are draft by default and downloads require an active owned
     await db.update(bookings).set({ userId: null }).where(eq(bookings.id, booking.id));
     expect((await customer.get(recordingHref, { maxRedirects: 0 })).status()).toBe(404);
   } finally {
-    if (resourceId) {
+    const drafts = await db.select({ id: classResources.id }).from(classResources).where(eq(classResources.classId, activity.id));
+    if (drafts.length) {
       const { version } = await (await page.request.get("/api/version")).json();
-      await page.request.post("/api/admin/class-resources", { headers: { origin: "http://127.0.0.1:3100", "x-app-version": version }, multipart: { classId: activity.id, action: "remove", resourceId } });
+      for (const draft of drafts) {
+        await page.request.post("/api/admin/class-resources", { headers: { origin: "http://127.0.0.1:3100", "x-app-version": version }, multipart: { classId: activity.id, action: "remove", resourceId: draft.id } });
+      }
     }
     await customer.dispose();
     await db.delete(bookings).where(eq(bookings.id, booking.id));

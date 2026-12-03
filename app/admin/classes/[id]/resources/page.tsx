@@ -20,12 +20,12 @@ export default async function ClassResourcesPage({ params }: { params: Promise<{
   if (!row) notFound();
   const resources = await getClassResources(id);
   const participants = await getDb().select({ email: bookings.email, fullName: bookings.fullName }).from(bookings).where(and(eq(bookings.classId, id), inArray(bookings.status, ["CONFIRMED", "PARTIALLY_REFUNDED"])));
-  return <div>
+  return <div className="admin-resource-page">
     <AdminPageHeading title={row.class.title} back={{ href: "/admin/classes", label: "All classes" }} description={`${formatDateTime(row.class.startAt, row.class.timezone)} · ${row.class.timezone}`} />
     <AdminClassNav classId={id} current="resources" />
     <div className="admin-resource-layout">
       <ClassResourceManager classId={id} resources={resources.map(({ id, title, kind, published, objectKey }) => ({ id, title, kind, published, objectKey }))} />
-      <AdminResourceEmail classId={id} recipientCount={uniqueClassRecipients(participants).length} ready={await resourceReadiness(resources)} />
+      <AdminResourceEmail classId={id} recipientCount={uniqueClassRecipients(participants).length} ready={await resourceReadiness(resources)} hasPublishedPdf={resources.some(resource => resource.kind === "MATERIAL" && resource.published)} />
     </div>
   </div>;
 }
