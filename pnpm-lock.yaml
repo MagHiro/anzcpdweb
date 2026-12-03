@@ -220,6 +220,9 @@ importers:
       react-dom:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
+      react-email-editor:
+        specifier: 2.1.3
+        version: 2.1.3(react@19.3.0)
       react-markdown:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.2.16)(react@19.3.0)(supports-color@7.2.0)
@@ -1297,6 +1300,9 @@ packages:
 
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
+
+  '@unlayer/types@1.548.0':
+    resolution: {integrity: sha512-lY+Vvwi4KhjzplLTQ/Z3KvI0ziG0ekfNbTjRugdiX+rnLyaZUy8uxBwHWhA+w/r34w7UMb52uHhKJhvltIAqIA==}
 
   '@unrs/resolver-binding-android-arm-eabi@1.12.2':
     resolution: {integrity: sha512-g5T90pqg1bo/7mytQx6F4iBNC0Wsh9cu+z9veDbFjc7HjpesJFWD7QMS0NGStXM075+7dJPPVvBbpZlnrdpi/w==}
@@ -2994,6 +3000,12 @@ packages:
     peerDependencies:
       react: ^19.3.0
 
+  react-email-editor@2.1.3:
+    resolution: {integrity: sha512-HiDkLjwbVexp58wfmceCsVfX7N/nu6yk8+1KPWtIYlH7ks87RTNxX4HgMKWyXZFpXczNZ7J4Tzgt1ZezNWKFJg==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      react: '>=16.8'
+
   react-is@16.13.1:
     resolution: {integrity: sha512-24e6ynE2H+OKt4kqsOvNd8kBpV65zoxbA4BVsEOB3ARVWQki/DHzaUoC5KuON/BiccDaCCTZBuOcfZs70kR8bQ==}
 
@@ -4322,6 +4334,8 @@ snapshots:
       eslint-visitor-keys: 5.0.1
 
   '@ungap/structured-clone@1.4.0': {}
+
+  '@unlayer/types@1.548.0': {}
 
   '@unrs/resolver-binding-android-arm-eabi@1.12.2':
     optional: true
@@ -6225,6 +6239,11 @@ snapshots:
     dependencies:
       react: 19.3.0
       scheduler: 0.28.0
+
+  react-email-editor@2.1.3(react@19.3.0):
+    dependencies:
+      '@unlayer/types': 1.548.0
+      react: 19.3.0
 
   react-is@16.13.1: {}
 

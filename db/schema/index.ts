@@ -257,6 +257,23 @@ export const classes = pgTable(
   ],
 );
 
+export const classEmailDrafts = pgTable("class_email_drafts", {
+  classId: uuid("class_id").primaryKey().references(() => classes.id, { onDelete: "cascade" }),
+  subject: text("subject").notNull(),
+  design: jsonb("design").notNull(),
+  attachmentIds: uuid("attachment_ids").array().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const classEmailCampaigns = pgTable("class_email_campaigns", {
+  id: uuid("id").primaryKey(),
+  classId: uuid("class_id").notNull().references(() => classes.id, { onDelete: "restrict" }),
+  subject: text("subject").notNull(),
+  html: text("html").notNull(),
+  attachmentIds: uuid("attachment_ids").array().notNull(),
+  classValues: jsonb("class_values").$type<Record<string, string>>().notNull(),
+});
+
 export const classPromoCodes = pgTable("class_promo_codes", {
   id: uuid("id").defaultRandom().primaryKey(),
   classId: uuid("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),

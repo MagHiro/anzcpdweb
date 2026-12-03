@@ -40,10 +40,11 @@
 .workspace-admin .class-editor-save { border: 1px solid var(--line); border-radius: 12px; }
 .workspace-admin .class-editor > nav[aria-label="Class editor sections"] a { border-radius: 8px; }
 .workspace-admin .booking-payment-totals > div { border-radius: 12px; }
-.admin-resource-page { max-width: 78rem; margin-inline: auto; }
 .workspace-admin .admin-resource-page .admin-record-heading-detail h1.display { max-width: 58rem; font-size: clamp(24px, 2.5vw, 36px); line-height: 1.15; }
 .admin-resource-page .admin-record-heading-detail { padding: clamp(14px, 2vw, 24px); }
-.admin-resource-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 20px; }
+.admin-resource-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.admin-email-editor { overflow-x: auto; }
+.admin-email-editor iframe { display: block; }
 .admin-resource-layout > section { min-width: 0; overflow-wrap: anywhere; }
 .admin-resource-card-body { padding: clamp(16px, 2.5vw, 26px); }
 .admin-pdf-picker { min-width: 0; padding: 16px; border: 1px dashed var(--color-border-strong); border-radius: 12px; background: var(--mist); }
@@ -61,7 +62,7 @@
 .admin-procedure-layout aside a { display: inline-block; margin-top: 14px; font-size: 14px; }
 
 @container (max-width: 760px) {
-  .admin-resource-layout, .admin-procedure-layout { grid-template-columns: minmax(0, 1fr); }
+  .admin-procedure-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .workspace-admin .workspace-content table td[data-label] { padding: 8px 12px; }

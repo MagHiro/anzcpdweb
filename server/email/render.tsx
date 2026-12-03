@@ -11,6 +11,13 @@ import RefundStatus from "../../emails/refund-status";
 import EventReminder from "../../emails/event-reminder";
 import ClassEmail from "../../emails/class-email";
 import { resourceTemplateLabels } from "./class-email";
+import { replaceClassEmailTokens } from "@/lib/class-email-tokens";
+
+export function renderClassBuilderEmail(template: { subject: string; html: string }, values: Record<string, string>) {
+  const html = replaceClassEmailTokens(template.html, values, true);
+  const subject = replaceClassEmailTokens(template.subject, values).replace(/[\r\n]/g, " ");
+  return { subject, html, text: toPlainText(html) };
+}
 
 export async function renderMessage(message: EmailMessage) {
   const content = (() => {

@@ -16,14 +16,15 @@ export async function proxy(request: NextRequest) {
   }
   const nonce = btoa(crypto.randomUUID());
   const isProduction = process.env.NODE_ENV === "production";
+  const editorOrigin = /^\/admin\/classes\/[\da-f-]+\/email\/?$/i.test(request.nextUrl.pathname) ? " https://editor.unlayer.com" : "";
   const csp = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}'${isProduction ? "" : " 'unsafe-eval'"} https://challenges.cloudflare.com`,
+    `script-src 'self' 'nonce-${nonce}'${isProduction ? "" : " 'unsafe-eval'"} https://challenges.cloudflare.com${editorOrigin}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self' https://challenges.cloudflare.com https://api.stripe.com",
-    "frame-src https://challenges.cloudflare.com https://checkout.stripe.com",
+    `frame-src https://challenges.cloudflare.com https://checkout.stripe.com${editorOrigin}`,
     "form-action 'self' https://checkout.stripe.com",
     "base-uri 'self'",
     "object-src 'none'",

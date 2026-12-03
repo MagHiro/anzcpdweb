@@ -3,14 +3,15 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { and, asc, eq, inArray, lte, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { getServerEnv, resolveEmailProvider, type ServerEnv } from "@/lib/env";
-import { bookings, classes, classResources, emailOutbox, paymentReceipts } from "@/db/schema";
+import { bookings, classes, classEmailCampaigns, classResources, emailOutbox, paymentReceipts } from "@/db/schema";
+import { activeClassBookings, classEmailAttachments, classEmailParticipantValues } from "./class-email-builder";
 import { resourceEventDetails } from "./resource-event";
 import type { ClassEmailMessage } from "./class-email";
 import { resourceTemplateReady } from "./class-email";
 import { resourceReadiness } from "./resource-readiness";
 import { materialAttachments } from "./resource-attachments";
 import { renderReceiptPdf } from "@/server/payments/receipt-pdf";
-import { renderMessage } from "./render";
+import { renderClassBuilderEmail, renderMessage } from "./render";
 import { refreshEventReminder, type EventReminderMessage } from "./reminders";
 
 let smtpTransporter: Transporter | undefined;
@@ -138,35 +139,34 @@ export async function receiptEmailAttachments(message: EmailMessage): Promise<Ar
   return [{ filename: `ANZ-Receipt-${receipt.id}.pdf`, content: await renderReceiptPdf(receipt), contentType: "application/pdf" }];
 }
 
-async function deliver(message: EmailMessage): Promise<void> {
+export async function deliverRenderedEmail(email: string, rendered: { subject: string; html: string; text: string }, attachments: Awaited<ReturnType<typeof receiptEmailAttachments>>): Promise<void> {
   const env = getServerEnv();
-  const rendered = await renderMessage(message);
   const provider = resolveEmailProvider(env);
-  const attachments = await receiptEmailAttachments(message);
 
   if (provider === "smtp") {
-    await getSmtpTransporter(env).sendMail({
+    const result = await getSmtpTransporter(env).sendMail({
       from: env.EMAIL_FROM,
-      to: message.email,
+      to: email,
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
       attachments,
     });
+    if (!result.accepted.length) throw new Error("SMTP did not accept the recipient.");
     return;
   }
 
   if (provider === "resend") {
     if (!env.RESEND_API_KEY) {
       if (env.NODE_ENV === "production") throw new Error("RESEND_API_KEY is not configured");
-      console.info("[email:development]", { to: maskEmail(message.email), subject: rendered.subject });
+      console.info("[email:development]", { to: maskEmail(email), subject: rendered.subject });
       return;
     }
 
     const resend = new Resend(env.RESEND_API_KEY);
     const result = await resend.emails.send({
       from: env.EMAIL_FROM,
-      to: [message.email],
+      to: [email],
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
@@ -177,7 +177,46 @@ async function deliver(message: EmailMessage): Promise<void> {
   }
 
   if (env.NODE_ENV === "production") throw new Error("Transactional email is not configured; set SMTP_HOST or RESEND_API_KEY");
-  console.info("[email:development]", { to: maskEmail(message.email), subject: rendered.subject });
+  console.info("[email:development]", { to: maskEmail(email), subject: rendered.subject });
+}
+
+async function deliverClassBuilderEmail(row: typeof emailOutbox.$inferSelect) {
+  const db = getDb();
+  const { campaignId, bookingId } = row.payload as { campaignId: string; bookingId: string };
+  const [campaign] = await db.select().from(classEmailCampaigns).where(eq(classEmailCampaigns.id, campaignId));
+  if (!campaign) throw new Error("Class email campaign not found.");
+  const [participant] = await db.select({ id: bookings.id, fullName: bookings.fullName }).from(bookings).where(and(
+    activeClassBookings(campaign.classId), eq(bookings.id, bookingId), sql`lower(trim(${bookings.email})) = ${row.recipientEmail}`,
+  ));
+  if (!participant) return false;
+  const values = { ...campaign.classValues, ...classEmailParticipantValues({ ...participant, email: row.recipientEmail }) };
+  const attachments = await classEmailAttachments(campaign.classId, campaign.attachmentIds);
+  await deliverRenderedEmail(row.recipientEmail, renderClassBuilderEmail(campaign, values), attachments);
+  return true;
+}
+
+async function deliverQueuedEmail(message: EmailMessage) {
+  const db = getDb();
+  if (message.type === "RESOURCE_SHARE") {
+    const [activity] = await db.select().from(classes).where(eq(classes.id, message.classId)).limit(1);
+    if (!activity) throw new Error("Resource email class not found.");
+    message = { ...message, ...resourceEventDetails(activity) };
+    const resources = await db.select().from(classResources).where(eq(classResources.classId, message.classId));
+    if (!resourceTemplateReady(message.template, await resourceReadiness(resources))) throw new Error("Required published resources are not ready. Publish the resources to resume delivery.");
+    const [participant] = await db.select({ id: bookings.id }).from(bookings).where(and(
+      eq(bookings.classId, message.classId),
+      sql`lower(trim(${bookings.email})) = ${message.email.toLowerCase()}`,
+      inArray(bookings.status, ["CONFIRMED", "PARTIALLY_REFUNDED"]),
+    )).limit(1);
+    if (!participant) return false;
+  }
+  if (message.type === "EVENT_REMINDER") {
+    const refreshed = await refreshEventReminder(message);
+    if (!refreshed) return false;
+    message = refreshed;
+  }
+  await deliverRenderedEmail(message.email, await renderMessage(message), await receiptEmailAttachments(message));
+  return true;
 }
 
 export async function processEmailOutbox(limit = 20): Promise<{ sent: number; failed: number }> {
@@ -202,37 +241,13 @@ export async function processEmailOutbox(limit = 20): Promise<{ sent: number; fa
     if (!claimed.length) continue;
 
     try {
-      let message = row.payload as EmailMessage;
-      // Retire any unsent free-form campaigns along with the removed composer.
-      if (row.messageType === "CLASS_EMAIL") {
+      // CLASS_EMAIL belongs to the retired free-form composer.
+      const delivered = row.messageType === "CLASS_BUILDER_EMAIL" ? await deliverClassBuilderEmail(row)
+        : row.messageType !== "CLASS_EMAIL" && await deliverQueuedEmail(row.payload as EmailMessage);
+      if (!delivered) {
         await db.delete(emailOutbox).where(eq(emailOutbox.id, row.id));
         continue;
       }
-      if (message.type === "RESOURCE_SHARE") {
-        const [activity] = await db.select().from(classes).where(eq(classes.id, message.classId)).limit(1);
-        if (!activity) throw new Error("Resource email class not found.");
-        message = { ...message, ...resourceEventDetails(activity) };
-        const resources = await db.select().from(classResources).where(eq(classResources.classId, message.classId));
-        if (!resourceTemplateReady(message.template, await resourceReadiness(resources))) throw new Error("Required published resources are not ready. Publish the resources to resume delivery.");
-        const [participant] = await db.select({ id: bookings.id }).from(bookings).where(and(
-          eq(bookings.classId, message.classId),
-          sql`lower(trim(${bookings.email})) = ${message.email.toLowerCase()}`,
-          inArray(bookings.status, ["CONFIRMED", "PARTIALLY_REFUNDED"]),
-        )).limit(1);
-        if (!participant) {
-          await db.delete(emailOutbox).where(eq(emailOutbox.id, row.id));
-          continue;
-        }
-      }
-      if (message.type === "EVENT_REMINDER") {
-        const refreshed = await refreshEventReminder(message);
-        if (!refreshed) {
-          await db.delete(emailOutbox).where(eq(emailOutbox.id, row.id));
-          continue;
-        }
-        message = refreshed;
-      }
-      await deliver(message);
       await db.update(emailOutbox).set({ status: "SENT", sentAt: new Date(), updatedAt: new Date() }).where(eq(emailOutbox.id, row.id));
       sent += 1;
     } catch (error) {
