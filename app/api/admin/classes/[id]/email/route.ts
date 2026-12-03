@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import { getServerEnv, isEmailProviderConfigured } from "@/lib/env";
 import { isSameOrigin } from "@/lib/security/origin";
 import { unknownClassEmailToken } from "@/lib/class-email-tokens";
-import { fullWidthClassEmail } from "@/lib/class-email-width";
+import { fluidClassEmail } from "@/lib/class-email-width";
 import { requestAdmin } from "@/server/auth/admin-request";
 import { classEmailAttachments, classEmailBuilderRequest, classEmailParticipantValues, classEmailRecipients, classEmailValues } from "@/server/email/class-email-builder";
 import { renderClassBuilderEmail } from "@/server/email/render";
@@ -44,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isEmailProviderConfigured(getServerEnv())) return error("Email delivery is not configured.", 503);
   if (!await consumeRateLimit({ key: `class-email-builder:${admin.id}`, limit: 10, windowMs: 60_000 })) return error("Too many requests. Try again in a minute.", 429);
   const values = classEmailValues(activity);
-  const html = data.fullWidth ? fullWidthClassEmail(data.html) : data.html;
+  const html = data.widthPercentage || data.fullWidth ? fluidClassEmail(data.html, data.widthPercentage) : data.html;
 
   if (data.action === "test") {
     try {

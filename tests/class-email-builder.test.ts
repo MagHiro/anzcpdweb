@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { unknownClassEmailToken } from "@/lib/class-email-tokens";
-import { fullWidthClassEmail } from "@/lib/class-email-width";
+import { classEmailWidthPercentage, fluidClassEmail } from "@/lib/class-email-width";
 import { renderClassBuilderEmail } from "@/server/email/render";
 
 test("renders the current recipient’s tokens in the subject, text, HTML and links", () => {
@@ -39,7 +39,7 @@ test("makes Unlayer desktop rows and Outlook columns fluid without changing the 
 <div class="u-col u-col-66p67" style="max-width: 320px;min-width: 600px;display: table-cell;vertical-align: top;">
 <p style="padding: 0 10px">Hello {participant:firstName}</p><img style="max-width: 900px;" width="600" src="image.png" />
 </div></div></table>`;
-  const fluid = fullWidthClassEmail(exported);
+  const fluid = fluidClassEmail(exported);
   expect(fluid).toContain(".u-row { width: 100% !important; }");
   expect(fluid).toContain(".u-row .u-col-66p67 { width: 66.67% !important; }");
   expect(fluid).toContain("@media only screen and (max-width: 920px) { .u-row .u-col { width: 100% !important; min-width: 0 !important; } }");
@@ -49,5 +49,20 @@ test("makes Unlayer desktop rows and Outlook columns fluid without changing the 
   expect(fluid).toContain('class="u-row" style="margin: 0 auto;width: 100%;max-width: 100%;');
   expect(fluid).toContain('class="u-col u-col-66p67" style="width: 66.67%;display: table-cell;');
   expect(fluid).toContain('<p style="padding: 0 10px">Hello {participant:firstName}</p><img style="max-width: 900px;" width="600"');
-  expect(fullWidthClassEmail(fluid)).toBe(fluid);
+  expect(fluidClassEmail(fluid)).toBe(fluid);
+});
+
+test("uses Unlayer's selected percentage and restores column stacking on mobile", () => {
+  expect(classEmailWidthPercentage("900px")).toBeUndefined();
+  expect(classEmailWidthPercentage("100%")).toBe(100);
+  expect(classEmailWidthPercentage("75.5%")).toBe(75.5);
+  const html = `<style>
+    @media only screen and (min-width: 95px) { .u-row { width: 75px !important; } }
+    @media only screen and (max-width: 95px) { .u-row-container { max-width: 100% !important; } .u-row { width: 100% !important; } }
+  </style><div class="u-row" style="min-width: 320px;max-width: 75%;">Paragraph</div>`;
+  const fluid = fluidClassEmail(html, 75);
+  expect(fluid).toContain("(min-width: 621px)");
+  expect(fluid).toContain("(max-width: 620px)");
+  expect(fluid.match(/\.u-row \{ width: 75% !important; \}/g)).toHaveLength(2);
+  expect(fluid).toContain('style="width: 75%;max-width: 100%;">Paragraph');
 });
