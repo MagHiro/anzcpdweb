@@ -400,7 +400,10 @@ describe.skipIf(!process.env.DATABASE_URL)("financial service regression tests",
       await db.delete(payments).where(inArray(payments.bookingId, bookingIds));
       await db.delete(bookings).where(inArray(bookings.id, bookingIds));
     }
-    if (classIds.length) await db.delete(classes).where(inArray(classes.id, classIds));
+    if (classIds.length) {
+      await db.delete(classPromoCodes).where(inArray(classPromoCodes.classId, classIds));
+      await db.delete(classes).where(inArray(classes.id, classIds));
+    }
     if (categoryId) await db.delete(categories).where(eq(categories.id, categoryId));
     if (tokenEmails.length) {
       await db.delete(accountClaimTokens).where(inArray(accountClaimTokens.email, tokenEmails));
