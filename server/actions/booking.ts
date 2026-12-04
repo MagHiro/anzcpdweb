@@ -43,7 +43,7 @@ export async function createBookingCheckoutAction(_previous: BookingActionState,
   const parsed = bookingFormSchema.safeParse(values);
   if (!parsed.success) return { ok: false, error: "Review the highlighted fields before continuing.", fieldErrors: zodFieldErrors(parsed.error) };
   const { promoCode, promoLink, promoCodeId, expectedAmount, expectedCurrency } = parsed.data;
-  if ((promoCode && promoLink) || Boolean(promoCode || promoLink) !== Boolean(promoCodeId)
+  if ((promoCode && promoLink) || ((promoCode || promoLink) && !promoCodeId)
     || (expectedAmount === undefined) !== (expectedCurrency === undefined) || (promoCodeId && expectedAmount === undefined)) {
     return { ok: false, error: "Review the promo and booking total before continuing." };
   }

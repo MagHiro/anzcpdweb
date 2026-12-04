@@ -11,7 +11,7 @@ export function ClassPromoModeForm({ classId, mode }: { classId: string; mode: t
   const [selectedMode, setSelectedMode] = useState<string>(mode);
   return <form action={action} className="mt-4 max-w-lg space-y-4">
     <input type="hidden" name="classId" value={classId} />
-    <Field label="Promo code availability" hint="Link only hides the promo code field on the booking page. Disabled turns off code entry and all promo links.">
+    <Field label="Promo code availability" hint="Link only hides manual code entry. Previous-class discounts apply automatically in both enabled modes. Disabled turns off all promos.">
       <Select name="promoMode" value={selectedMode} onChange={event => setSelectedMode(event.target.value)} disabled={pending}>
         <option value="DISABLED">Disabled</option>
         <option value="LINK_ONLY">Link only</option>
@@ -70,14 +70,14 @@ export function ClassPromoForm({ classId, currency, timezone, previousClasses, p
     <Field label="Maximum uses" hint="Leave blank for unlimited. Pending checkouts reserve a use; completed bookings count even if refunded." error={state.fieldErrors?.maxUses}>
       <TextInput name="maxUses" type="number" inputMode="numeric" min={1} max={2_147_483_647} step={1} placeholder="Unlimited" defaultValue={promo?.maxUses ?? ""} />
     </Field>
-    <Field label="Required previous class" hint="Customers must sign in with the email on a confirmed or partially refunded booking for this class." error={state.fieldErrors?.requiredClassId}>
+    <Field label="Required previous class" hint="Applies automatically when a signed-in customer has a confirmed or partially refunded booking for this class on their account. On the regular booking page, the best eligible discount applies." error={state.fieldErrors?.requiredClassId}>
       <Select name="requiredClassId" defaultValue={promo?.requiredClassId ?? ""}>
         <option value="">No class requirement</option>
         {previousClasses.map(activity => <option key={activity.id} value={activity.id}>{activity.label}</option>)}
       </Select>
     </Field>
     {link && <div className="flex flex-wrap items-end gap-3 sm:col-span-2">
-      <Field label="Booking link" className="min-w-0 flex-1">
+      <Field label={promo?.requiredClassId ? "Regular booking link" : "Promo booking link"} className="min-w-0 flex-1">
         <TextInput value={link} readOnly onFocus={event => event.currentTarget.select()} />
       </Field>
       <Button type="button" variant="secondary" onClick={async () => {

@@ -27,7 +27,10 @@ export default async function BookClassPage({ params, searchParams }: {
   const token = uuidSchema.safeParse(promo);
   const session = await getServerSession();
   const account = session ? { userId: session.user.id } : undefined;
-  const linked = token.success ? await getBookingPromo(getDb(), record, { linkToken: token.data }, { account }) : null;
+  const [automatic, linked] = await Promise.all([
+    account ? getBookingPromo(getDb(), record, undefined, { account }) : null,
+    token.success ? getBookingPromo(getDb(), record, { linkToken: token.data }, { account }) : null,
+  ]);
   const signInReturn = `/classes/${slug}/book${token.success ? `?promo=${token.data}` : ""}`;
   const bookingClass = {
     slug: record.slug,
@@ -52,8 +55,9 @@ export default async function BookClassPage({ params, searchParams }: {
     <BookingForm key={`${slug}:${token.success ? token.data : ""}`} classRecord={bookingClass}
       siteKey={getServerEnv().NEXT_PUBLIC_TURNSTILE_SITE_KEY}
       accountEmail={session?.user.email}
-      signInHref={session ? undefined : `/sign-in?next=${encodeURIComponent(signInReturn)}`}
+      signInHref={!session && record.promoMode !== "DISABLED" && record.priceMinorUnits > 0 ? `/sign-in?next=${encodeURIComponent(signInReturn)}` : undefined}
       allowManualPromo={record.promoMode === "CODE_AND_LINK" && record.priceMinorUnits > 0}
+      automaticPromo={automatic?.quote}
       linkedPromo={linked && token.success ? { linkToken: token.data, quote: linked.quote } : undefined}
       invalidPromoLink={promo !== undefined && !linked} />
   </Container></Section>;

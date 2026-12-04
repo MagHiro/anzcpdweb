@@ -22,13 +22,14 @@ export const promoUsageCount = sql<number>`(${sql`
 export async function getBookingPromo(
   db: Pick<Database, "select">,
   activity: Pick<typeof classes.$inferSelect, "id" | "promoMode" | "priceMinorUnits" | "currency">,
-  input: PromoInput,
+  input?: PromoInput,
   { now = new Date(), account }: { now?: Date; account?: PromoAccount } = {},
 ) {
-  if (activity.promoMode === "DISABLED" || ("code" in input && activity.promoMode !== "CODE_AND_LINK")) return null;
+  if (activity.promoMode === "DISABLED" || activity.priceMinorUnits === 0 || (!input && !account)) return null;
+  if (input && "code" in input && activity.promoMode !== "CODE_AND_LINK") return null;
 
   const qualifyingBooking = account && db.select({ id: bookings.id }).from(user)
-    .innerJoin(bookings, eq(sql`lower(${bookings.email})`, sql`lower(${user.email})`))
+    .innerJoin(bookings, eq(bookings.userId, user.id))
     .where(and(
       eq(user.id, account.userId),
       eq(user.emailVerified, true),
@@ -37,7 +38,7 @@ export async function getBookingPromo(
       inArray(bookings.status, ["CONFIRMED", "PARTIALLY_REFUNDED"]),
     ));
 
-  const [promo] = await db.select({
+  const matchingPromos = await db.select({
     id: classPromoCodes.id,
     code: classPromoCodes.code,
     type: classPromoCodes.discountType,
@@ -47,22 +48,24 @@ export async function getBookingPromo(
     .from(classPromoCodes)
     .where(and(
       eq(classPromoCodes.classId, activity.id),
-      "code" in input ? eq(classPromoCodes.code, input.code) : eq(classPromoCodes.linkToken, input.linkToken),
+      input && ("code" in input ? eq(classPromoCodes.code, input.code) : eq(classPromoCodes.linkToken, input.linkToken)),
       eq(classPromoCodes.isActive, true),
       lte(classPromoCodes.validFrom, now),
       gt(classPromoCodes.validUntil, now),
-      or(isNull(classPromoCodes.requiredClassId), qualifyingBooking && exists(qualifyingBooking)),
+      or(input && isNull(classPromoCodes.requiredClassId), qualifyingBooking && exists(qualifyingBooking)),
       sql`(${classPromoCodes.maxUses} IS NULL OR ${promoUsageCount} < ${classPromoCodes.maxUses})`,
     ))
-    .limit(1);
-  if (!promo) return null;
+    .orderBy(classPromoCodes.id);
 
-  const discountMinorUnits = promo.type === "PERCENT"
-    ? Math.round(activity.priceMinorUnits * promo.value / 100)
-    : Math.min(activity.priceMinorUnits, promo.value);
-  const amount = activity.priceMinorUnits - discountMinorUnits;
-  // Stripe's minimum card charge is 50 cents in AUD and NZD.
-  if (discountMinorUnits === 0 || (amount > 0 && amount < 50)) return null;
-  const quote: PromoQuote = { promoCodeId: promo.id, discountMinorUnits, amount, currency: activity.currency, requiresAccount: promo.requiredClassId !== null };
-  return { quote, code: promo.code };
+  let best: { quote: PromoQuote; code: string } | null = null;
+  for (const promo of matchingPromos) {
+    const discountMinorUnits = promo.type === "PERCENT"
+      ? Math.round(activity.priceMinorUnits * promo.value / 100)
+      : Math.min(activity.priceMinorUnits, promo.value);
+    const amount = activity.priceMinorUnits - discountMinorUnits;
+    // Stripe's minimum card charge is 50 cents in AUD and NZD.
+    if (discountMinorUnits === 0 || (amount > 0 && amount < 50) || (best && amount >= best.quote.amount)) continue;
+    best = { code: promo.code, quote: { promoCodeId: promo.id, discountMinorUnits, amount, currency: activity.currency, requiresAccount: promo.requiredClassId !== null } };
+  }
+  return best;
 }

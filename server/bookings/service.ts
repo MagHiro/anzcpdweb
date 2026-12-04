@@ -47,7 +47,7 @@ function assertExpectedPrice(input: CreateCheckoutInput, price: { amountSnapshot
 
 async function getCheckoutPrice(tx: Transaction, activity: typeof classes.$inferSelect, input: CreateCheckoutInput, now: Date, account?: PromoAccount) {
   // The class lock serializes the limit check with the booking and payment inserts.
-  const promo = input.promo ? await getBookingPromo(tx, activity, input.promo, { now, account }) : null;
+  const promo = await getBookingPromo(tx, activity, input.promo, { now, account });
   if (input.promo && !promo) throw new BookingQuoteError(unavailablePromo);
   const price = {
     amountSnapshot: promo?.quote.amount ?? activity.priceMinorUnits,
@@ -127,7 +127,7 @@ export async function createBookingCheckout(input: CreateCheckoutInput, admin?: 
           const seats = await activeSeatCount(tx, classRecord.id);
           if (!classRecord.seatCapacity || seats >= classRecord.seatCapacity) throw new Error("This class has sold out. Please return to the class page for the latest availability.");
         }
-        if (input.promo || alreadyCreated.promoCodeId) {
+        if (input.promo || alreadyCreated.promoCodeId || promoAccount) {
           const price = await getCheckoutPrice(tx, classRecord, input, now, promoAccount);
           if (price.promoCodeId !== alreadyCreated.promoCodeId || price.amountSnapshot !== alreadyCreated.amountSnapshot || price.currencySnapshot !== alreadyCreated.currencySnapshot || price.discountMinorUnits !== alreadyCreated.discountMinorUnits) {
             throw new BookingQuoteError("The booking price or promo has changed. Refresh the booking page and review the latest total before continuing.");

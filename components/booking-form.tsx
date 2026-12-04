@@ -4,7 +4,7 @@ import { startTransition, useActionState, useEffect, useId, useRef, useState } f
 import Link from "next/link";
 import { createBookingCheckoutAction, previewBookingPromoAction, type BookingActionState } from "@/server/actions/booking";
 import { ActivityDetailIcon, Button, Field, FormNotice, TextInput } from "@/components/ui";
-import type { PromoQuote } from "@/server/bookings/promos";
+import type { PromoInput, PromoQuote } from "@/server/bookings/promos";
 import { ArrowRight, CloseIcon, Video } from "@/components/icon";
 import { Turnstile } from "@/components/turnstile";
 import { getIdentifierLabel } from "@/lib/domain/countries";
@@ -17,12 +17,12 @@ export type BookingClass = Pick<NonNullable<import("@/server/catalogue/queries")
 >;
 const initialState: BookingActionState = { ok: false };
 
-type AppliedPromo = ({ code: string } | { linkToken: string }) & { quote: PromoQuote };
+type AppliedPromo = PromoInput & { quote: PromoQuote };
 
 function BookingPrice({ amount, currency, promo, review = false }: {
   amount: number;
   currency: string;
-  promo?: AppliedPromo;
+  promo?: { quote: PromoQuote; code?: string };
   review?: boolean;
 }) {
   const discount = promo?.quote.discountMinorUnits ?? 0;
@@ -30,7 +30,7 @@ function BookingPrice({ amount, currency, promo, review = false }: {
     {promo && <>
       <div><dt>Original price</dt><dd>{formatMoney(amount + discount, currency)}</dd></div>
       <div className="booking-price-discount">
-        <dt>Promo discount{"code" in promo && <small>{promo.code}</small>}</dt>
+        <dt>Promo discount{promo.code && <small>{promo.code}</small>}</dt>
         <dd>−{formatMoney(discount, currency)}</dd>
       </div>
     </>}
@@ -41,12 +41,13 @@ function BookingPrice({ amount, currency, promo, review = false }: {
   </dl>;
 }
 
-export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, allowManualPromo, linkedPromo, invalidPromoLink }: {
+export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, allowManualPromo, automaticPromo, linkedPromo, invalidPromoLink }: {
   classRecord: BookingClass;
   siteKey?: string;
   accountEmail?: string;
   signInHref?: string;
   allowManualPromo: boolean;
+  automaticPromo?: PromoQuote;
   linkedPromo?: AppliedPromo;
   invalidPromoLink: boolean;
 }) {
@@ -60,7 +61,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
     }
     return result;
   }, initialState);
-  const [promo, setPromo] = useState(linkedPromo);
+  const [selectedPromo, setSelectedPromo] = useState(linkedPromo && (!automaticPromo || linkedPromo.quote.amount <= automaticPromo.amount) ? linkedPromo : undefined);
   const [promoDraft, setPromoDraft] = useState("");
   const [promoError, setPromoError] = useState("");
   const [promoPending, setPromoPending] = useState(false);
@@ -76,11 +77,11 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
   useEffect(() => { if (review && !dialog.current?.open) dialog.current?.showModal(); }, [review]);
   const venueName = classRecord.venueName?.trim();
   const venueAddress = classRecord.venueAddress?.trim();
+  const promo = selectedPromo ?? (automaticPromo && { quote: automaticPromo });
   const amount = promo?.quote.amount ?? classRecord.priceMinorUnits;
   const currency = promo?.quote.currency ?? classRecord.currency;
   const free = amount === 0;
   const requiredEmail = promo?.quote.requiresAccount ? accountEmail : undefined;
-  const promoSignIn = signInHref && <span> For a previous-class discount, <Link className="underline" href={signInHref}>sign in with your registered email</Link>.</span>;
   const classTime = { startAt: new Date(classRecord.startAt).toISOString(), timezone: classRecord.timezone, allowConversion: classRecord.deliveryFormat === "ONLINE" };
   const busy = pending || state.ok;
   const closeReview = () => { if (!busy) dialog.current?.close(); };
@@ -91,7 +92,13 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
     try {
       const result = await previewBookingPromoAction(classRecord.slug, promoDraft);
       if ("error" in result) setPromoError(result.error);
-      else setPromo({ code: promoDraft.trim().toUpperCase(), quote: result.quote });
+      else if (automaticPromo && result.quote.amount >= automaticPromo.amount) {
+        setPromoError("Your previous-class discount already gives you the same or a lower price.");
+        setPromoDraft("");
+      } else {
+        setSelectedPromo({ code: promoDraft.trim().toUpperCase(), quote: result.quote });
+        setPromoDraft("");
+      }
     } catch {
       setPromoError("The promo code could not be checked. Please try again.");
     } finally {
@@ -103,7 +110,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
     event.preventDefault();
     const form = event.currentTarget;
     if (busy || promoPending || !form.reportValidity()) return;
-    if (!promo && allowManualPromo && promoDraft.trim()) {
+    if (!selectedPromo && allowManualPromo && promoDraft.trim()) {
       setPromoError("Apply the promo code or clear the field before reviewing your booking.");
       return;
     }
@@ -127,7 +134,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
     <input type="hidden" name="expectedCurrency" value={currency} />
     {promo && <>
       <input type="hidden" name="promoCodeId" value={promo.quote.promoCodeId} />
-      {"code" in promo ? <input type="hidden" name="promoCode" value={promo.code} /> : <input type="hidden" name="promoLink" value={promo.linkToken} />}
+      {selectedPromo && ("code" in selectedPromo ? <input type="hidden" name="promoCode" value={selectedPromo.code} /> : <input type="hidden" name="promoLink" value={selectedPromo.linkToken} />)}
     </>}
     <aside className="booking-summary" aria-labelledby="booking-class-title">
       <div className="booking-summary-header">
@@ -159,7 +166,8 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
     </aside>
     <div className="booking-form-main">
     <FormNotice>{reviewError || state.error}</FormNotice>
-    {invalidPromoLink && <FormNotice tone="info">This promo link is unavailable. No discount has been applied from the link.{promoSignIn}</FormNotice>}
+    {invalidPromoLink && <FormNotice tone="info">This promo link is unavailable. No discount has been applied from the link.</FormNotice>}
+    {signInHref && <FormNotice tone="info">Booked a previous class? <Link className="underline" href={signInHref}>Sign in</Link> to check for an automatic discount.</FormNotice>}
     <section className="booking-form-section" aria-labelledby="attendee-heading">
       <h2 id="attendee-heading">Attendee details</h2>
       <p className="booking-section-intro">We’ll send the booking confirmation and receipt to this email address.</p>
@@ -175,10 +183,11 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
       </div>
     </section>
     {(promo || allowManualPromo) && <section className="booking-promo" aria-label="Promo discount">
-      {promo ? <div className="booking-promo-applied">
-        <p role="status"><span aria-hidden="true">✓</span> {"code" in promo ? `${promo.code} applied` : "Promo applied"}</p>
-        <Button type="button" variant="quiet" size="sm" disabled={busy} onClick={() => { setPromo(undefined); setPromoDraft(""); }}>Remove discount</Button>
-      </div> : <div className="booking-promo-entry">
+      {promo && <div className="booking-promo-applied">
+        <p role="status"><span aria-hidden="true">✓</span> {"code" in promo ? `${promo.code} applied` : selectedPromo ? "Promo applied" : "Previous-class discount applied automatically"}</p>
+        {selectedPromo && <Button type="button" variant="quiet" size="sm" disabled={busy} onClick={() => setSelectedPromo(undefined)}>Remove discount</Button>}
+      </div>}
+      {!selectedPromo && allowManualPromo && <div className="booking-promo-entry">
         <Field label="Promo code" className="min-w-0 flex-1" error={promoError}>
           <TextInput value={promoDraft} disabled={busy || promoPending} maxLength={32} autoComplete="off"
             onChange={event => { setPromoDraft(event.target.value); setPromoError(""); }}
@@ -188,7 +197,6 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
           {promoPending ? "Checking…" : "Apply"}
         </Button>
       </div>}
-      {!promo && promoError && promoSignIn && <p className="text-sm">{promoSignIn}</p>}
     </section>}
     <section className="booking-form-section booking-agreements" aria-labelledby="confirmation-heading">
       <h2 id="confirmation-heading">Booking terms</h2>

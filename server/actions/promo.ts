@@ -91,7 +91,7 @@ export async function saveClassPromoAction(_state: AdminActionState, formData: F
       entityId: saved.id,
       metadata: { classId, code, ...values },
     });
-    return { ok: true, message: id ? "Promo code updated." : "Promo code and booking link created." };
+    return { ok: true, message: id ? "Promo code updated." : "Promo code created." };
   });
   if (result.ok) revalidatePath(`/admin/classes/${classId}/promos`);
   return result;

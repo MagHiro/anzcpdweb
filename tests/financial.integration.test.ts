@@ -155,12 +155,12 @@ describe.skipIf(!process.env.DATABASE_URL)("financial service regression tests",
     }
   });
 
-  it("restricts a promo to verified accounts with a confirmed booking email on the required class", async () => {
+  it("automatically applies the best previous-class promo to the account that owns the qualifying booking", async () => {
     const { record: requiredClass, booking: previousBooking } = await fixture("PENDING_PAYMENT");
     const { record: target, booking: otherBooking } = await fixture("CANCELLED");
     const [activity] = await db.update(classes).set({ promoMode: "CODE_AND_LINK" }).where(eq(classes.id, target.id)).returning();
     const [promo] = await db.insert(classPromoCodes).values({
-      classId: activity.id, requiredClassId: requiredClass.id, code: "RETURN100", discountType: "PERCENT", discountValue: 100,
+      classId: activity.id, requiredClassId: requiredClass.id, code: "RETURN100", discountType: "PERCENT", discountValue: 100, maxUses: 1,
       validFrom: activity.bookingOpensAt, validUntil: activity.bookingClosesAt,
     }).returning();
     const email = `return-${randomUUID()}@example.com`;
@@ -170,35 +170,46 @@ describe.skipIf(!process.env.DATABASE_URL)("financial service regression tests",
     userIds.push(owner.id, other.id);
     tokenEmails.push(email);
     await db.insert(user).values([owner, other]);
-    await db.update(bookings).set({ email: email.toUpperCase() }).where(eq(bookings.id, previousBooking.id));
+    await db.update(bookings).set({ email, userId: other.id }).where(eq(bookings.id, previousBooking.id));
     await db.update(bookings).set({ email: otherEmail, status: "CONFIRMED" }).where(eq(bookings.id, otherBooking.id));
     const code = { code: promo.code };
     const link = { linkToken: promo.linkToken };
     const account = { userId: owner.id };
-    await expect(getBookingPromo(db, activity, code, { account })).resolves.toBeNull();
+    await expect(getBookingPromo(db, activity, undefined, { account })).resolves.toBeNull();
     await db.update(bookings).set({ status: "CONFIRMED" }).where(eq(bookings.id, previousBooking.id));
+    await expect(getBookingPromo(db, activity, undefined, { account })).resolves.toBeNull();
+    await db.update(bookings).set({ userId: owner.id, email: "old-booking-email@example.com" }).where(eq(bookings.id, previousBooking.id));
     await db.update(classes).set({ unlimitedCapacity: true }).where(eq(classes.id, activity.id));
 
-    for (const source of [code, link]) {
+    for (const source of [undefined, code, link]) {
       await expect(getBookingPromo(db, activity, source)).resolves.toBeNull();
       await expect(getBookingPromo(db, activity, source, { account: { userId: other.id } })).resolves.toBeNull();
       await expect(getBookingPromo(db, activity, source, { account })).resolves.toMatchObject({ quote: { amount: 0, requiresAccount: true } });
     }
-    const input = { classSlug: activity.slug, fullName: owner.name, email, promo: link, createAccountRequested: false, termsAcceptedAt: new Date(), refundPolicyAcceptedAt: new Date(), idempotencyKey: randomUUID() };
-    await expect(createBookingCheckout(input)).rejects.toThrow(/promo is unavailable/);
-    await expect(createBookingCheckout({ ...input, ...account, email: otherEmail })).rejects.toThrow(/promo is unavailable/);
-    await expect(createBookingCheckout({ ...input, userId: other.id })).rejects.toThrow(/promo is unavailable/);
+    await db.insert(classPromoCodes).values({
+      classId: activity.id, requiredClassId: requiredClass.id, code: "RETURN5000", discountType: "FIXED", discountValue: 5000,
+      validFrom: activity.bookingOpensAt, validUntil: activity.bookingClosesAt,
+    });
+    const [linkOnly] = await db.update(classes).set({ promoMode: "LINK_ONLY" }).where(eq(classes.id, activity.id)).returning();
+    await expect(getBookingPromo(db, linkOnly, undefined, { account })).resolves.toMatchObject({ quote: { amount: 0, promoCodeId: promo.id } });
+    await expect(getBookingPromo(db, { ...activity, promoMode: "DISABLED" }, undefined, { account })).resolves.toBeNull();
+
+    const input = { classSlug: activity.slug, fullName: owner.name, email, createAccountRequested: false, termsAcceptedAt: new Date(), refundPolicyAcceptedAt: new Date(), idempotencyKey: randomUUID(), expectedPrice: { amount: 0, currency: "AUD", promoCodeId: promo.id } };
+    await expect(createBookingCheckout(input)).rejects.toThrow(/price or promo has changed/);
+    await expect(createBookingCheckout({ ...input, ...account, email: otherEmail })).rejects.toThrow(/price or promo has changed/);
+    await expect(createBookingCheckout({ ...input, userId: other.id })).rejects.toThrow(/price or promo has changed/);
     await db.update(user).set({ emailVerified: false }).where(eq(user.id, owner.id));
-    await expect(createBookingCheckout({ ...input, ...account })).rejects.toThrow(/promo is unavailable/);
+    await expect(createBookingCheckout({ ...input, ...account })).rejects.toThrow(/price or promo has changed/);
     await db.update(user).set({ emailVerified: true }).where(eq(user.id, owner.id));
     await db.update(bookings).set({ status: "REFUNDED" }).where(eq(bookings.id, previousBooking.id));
-    await expect(createBookingCheckout({ ...input, ...account })).rejects.toThrow(/promo is unavailable/);
+    await expect(createBookingCheckout({ ...input, ...account })).rejects.toThrow(/price or promo has changed/);
     await db.update(bookings).set({ status: "PARTIALLY_REFUNDED" }).where(eq(bookings.id, previousBooking.id));
     const result = await createBookingCheckout({ ...input, ...account });
     bookingIds.push(result.booking.id);
     expect(result.booking).toMatchObject({ status: "CONFIRMED", promoCodeId: promo.id, discountMinorUnits: 10000, userId: owner.id, email });
+    await expect(getBookingPromo(db, linkOnly, undefined, { account })).resolves.toMatchObject({ quote: { amount: 5000 } });
     // Remove the requirement through normal promo configuration without changing the redeemed booking.
-    await db.update(classPromoCodes).set({ requiredClassId: null }).where(eq(classPromoCodes.id, promo.id));
+    await db.update(classPromoCodes).set({ requiredClassId: null, maxUses: null }).where(eq(classPromoCodes.id, promo.id));
     await expect(getBookingPromo(db, activity, link)).resolves.toMatchObject({ quote: { requiresAccount: false } });
   });
 

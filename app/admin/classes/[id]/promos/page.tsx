@@ -45,7 +45,7 @@ export default async function ClassPromosPage({ params }: { params: Promise<{ id
       </section>
       {promos.map(promo => {
         const link = new URL(`/classes/${slug}/book`, origin);
-        link.searchParams.set("promo", promo.linkToken);
+        if (!promo.requiredClassId) link.searchParams.set("promo", promo.linkToken);
         return <section className="admin-detail-panel" key={promo.id}>
           <h2>{promo.code}</h2>
           <p className="mt-2 text-sm text-[var(--muted)]">
