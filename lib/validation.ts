@@ -7,6 +7,7 @@ export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid 
 export const nameSchema = z.string().trim().min(2, "Enter your full name.").max(120, "Name is too long.");
 export const slugSchema = z.string().trim().min(2).max(120).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens.");
 export const promoCodeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/, "Use 3–32 letters, numbers, hyphens or underscores, starting with a letter or number.");
+export const dietaryRestrictionDetailsSchema = z.string().trim().min(1, "Tell us what dietary restrictions we should accommodate.").max(500, "Keep dietary details to 500 characters or fewer.");
 
 export function professionalIdentifierSchema(country: CountryCode, required: boolean) {
   const base = z.string().trim().max(64, "Identifier is too long.");
@@ -28,6 +29,8 @@ export const bookingFormSchema = z
     email: emailSchema,
     emailConfirmation: emailSchema,
     professionalIdentifier: z.string().trim().max(64).optional().or(z.literal("")),
+    dietaryRestrictions: z.enum(["", "no", "yes"], "Select Yes or No.").optional(),
+    dietaryRestrictionDetails: z.string().optional(),
     createAccountRequested: z.enum(["on"]).optional(),
     termsAccepted: z.literal("on", "Accept the terms to continue."),
     refundPolicyAccepted: z.literal("on", "Acknowledge the refund policy to continue."),
@@ -42,6 +45,10 @@ export const bookingFormSchema = z
   .superRefine((value, context) => {
     if (value.email !== value.emailConfirmation) {
       context.addIssue({ code: "custom", path: ["emailConfirmation"], message: "Email addresses do not match." });
+    }
+    if (value.dietaryRestrictions === "yes") {
+      const details = dietaryRestrictionDetailsSchema.safeParse(value.dietaryRestrictionDetails ?? "");
+      if (!details.success) context.addIssue({ code: "custom", path: ["dietaryRestrictionDetails"], message: details.error.issues[0].message });
     }
   });
 

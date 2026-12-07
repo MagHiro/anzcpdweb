@@ -1,7 +1,7 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import { auditLogs, bookings, classes, emailOutbox, payments, user } from "@/db/schema";
 import { getCountryConfig } from "@/lib/domain/countries";
-import { professionalIdentifierSchema } from "@/lib/validation";
+import { dietaryRestrictionDetailsSchema, professionalIdentifierSchema } from "@/lib/validation";
 import { getDb, type Database } from "@/lib/db";
 import { getServerEnv } from "@/lib/env";
 import { formatDateTime, formatMoney, makePublicBookingReference } from "@/lib/utils";
@@ -30,6 +30,8 @@ export type CreateCheckoutInput = {
   fullName: string;
   email: string;
   professionalIdentifier?: string;
+  hasDietaryRestrictions?: boolean;
+  dietaryRestrictionDetails?: string;
   createAccountRequested: boolean;
   termsAcceptedAt: Date;
   refundPolicyAcceptedAt: Date;
@@ -162,6 +164,8 @@ export async function createBookingCheckout(input: CreateCheckoutInput, admin?: 
     const identifier = input.professionalIdentifier?.trim() || null;
     const identifierValidation = professionalIdentifierSchema(classRecord.country, classRecord.professionalIdentifierRequired).safeParse(identifier ?? "");
     if (!identifierValidation.success) throw new Error(identifierValidation.error.issues[0]?.message ?? "Enter the professional identifier in the requested format.");
+    const hasDietaryRestrictions = classRecord.deliveryFormat === "ONLINE" ? null : input.hasDietaryRestrictions ?? null;
+    const dietaryRestrictionDetails = hasDietaryRestrictions ? dietaryRestrictionDetailsSchema.parse(input.dietaryRestrictionDetails ?? "") : null;
     const price = await getCheckoutPrice(tx, classRecord, input, now, promoAccount);
     const confirmed = price.amountSnapshot === 0 || admin?.mode === "VERIFIED";
     const [booking] = await tx
@@ -174,6 +178,8 @@ export async function createBookingCheckout(input: CreateCheckoutInput, admin?: 
         country: classRecord.country,
         professionalIdentifierType: classRecord.professionalIdentifierRequired ? country.identifierType : identifier ? country.identifierType : null,
         professionalIdentifier: identifier,
+        hasDietaryRestrictions,
+        dietaryRestrictionDetails,
         createAccountRequested,
         ...price,
         status: confirmed ? "CONFIRMED" : "PENDING_PAYMENT",

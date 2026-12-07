@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { createBookingCheckoutAction, previewBookingPromoAction, type BookingActionState } from "@/server/actions/booking";
-import { ActivityDetailIcon, Button, Field, FormNotice, TextInput } from "@/components/ui";
+import { ActivityDetailIcon, Button, Field, FormNotice, Select, TextArea, TextInput } from "@/components/ui";
 import type { PromoInput, PromoQuote } from "@/server/bookings/promos";
 import { ArrowRight, CloseIcon, Video } from "@/components/icon";
 import { Turnstile } from "@/components/turnstile";
@@ -65,6 +65,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
   const [promoDraft, setPromoDraft] = useState("");
   const [promoError, setPromoError] = useState("");
   const [promoPending, setPromoPending] = useState(false);
+  const [dietaryRestrictions, setDietaryRestrictions] = useState("");
   const [review, setReview] = useState<{ name: string; email: string } | null>(null);
   const [reviewError, setReviewError] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -181,6 +182,18 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
           <TextInput key={requiredEmail ?? "emailConfirmation"} name="emailConfirmation" type="email" autoComplete="email" required defaultValue={requiredEmail} readOnly={Boolean(requiredEmail)} />
         </Field>
       </div>
+      {classRecord.deliveryFormat !== "ONLINE" && <div className="mt-4 space-y-4">
+        <Field label="Do you have any dietary restrictions? (optional)" hint={classRecord.deliveryFormat === "HYBRID" ? "Please answer if you’ll attend in person." : undefined} error={state.fieldErrors?.dietaryRestrictions}>
+          <Select name="dietaryRestrictions" value={dietaryRestrictions} onChange={event => setDietaryRestrictions(event.target.value)}>
+            <option value="">Select Yes or No</option>
+            <option value="no">No</option>
+            <option value="yes">Yes</option>
+          </Select>
+        </Field>
+        {dietaryRestrictions === "yes" && <Field label="Please describe your dietary restrictions" required error={state.fieldErrors?.dietaryRestrictionDetails}>
+          <TextArea name="dietaryRestrictionDetails" maxLength={500} required />
+        </Field>}
+      </div>}
     </section>
     {(promo || allowManualPromo) && <section className="booking-promo" aria-label="Promo discount">
       {promo && <div className="booking-promo-applied">

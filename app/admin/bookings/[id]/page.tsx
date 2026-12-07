@@ -28,6 +28,7 @@ export default async function AdminBookingDetailPage({ params }: { params: Promi
         <div><dt>Class</dt><dd><Link href={`/admin/classes/${row.booking.classId}`} className="ink-link focus-ring">{row.classTitle}</Link></dd></div>
         <div><dt>Country</dt><dd>{row.booking.country === "AU" ? "Australia" : "New Zealand"}</dd></div>
         <div><dt>Professional identifier</dt><dd>{row.booking.professionalIdentifier ? `${row.booking.professionalIdentifierType ?? ""} ${row.booking.professionalIdentifier}`.trim() : "Not supplied"}</dd></div>
+        {(row.deliveryFormat !== "ONLINE" || row.booking.hasDietaryRestrictions !== null) && <div><dt>Dietary restrictions</dt><dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{row.booking.hasDietaryRestrictions ? `Yes — ${row.booking.dietaryRestrictionDetails}` : row.booking.hasDietaryRestrictions === false ? "No" : "Not answered"}</dd></div>}
         <div><dt>Price at booking</dt><dd>{formatMoney(row.booking.amountSnapshot, row.booking.currencySnapshot)}</dd></div>
         {row.booking.promoCodeSnapshot && <div><dt>Promo code</dt><dd>{row.booking.promoCodeSnapshot} · {formatMoney(row.booking.discountMinorUnits, row.booking.currencySnapshot)} off</dd></div>}
         <div><dt>Created</dt><dd>{formatDateTime(row.booking.createdAt, row.booking.timezoneSnapshot)}<span className="booking-timezone">{row.booking.timezoneSnapshot}</span></dd></div>

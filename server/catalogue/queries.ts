@@ -292,7 +292,7 @@ export async function getAdminReminderRows(bookingIds: string[], eventStartAt?: 
 }
 
 export async function getAdminBookingById(id: string) {
-  const [row] = await getDb().select({ booking: bookings, classTitle: classes.title, classSlug: classes.slug, payment: payments }).from(bookings).innerJoin(classes, eq(bookings.classId, classes.id)).leftJoin(payments, eq(bookings.id, payments.bookingId)).where(eq(bookings.id, id)).limit(1);
+  const [row] = await getDb().select({ booking: bookings, classTitle: classes.title, classSlug: classes.slug, deliveryFormat: classes.deliveryFormat, payment: payments }).from(bookings).innerJoin(classes, eq(bookings.classId, classes.id)).leftJoin(payments, eq(bookings.id, payments.bookingId)).where(eq(bookings.id, id)).limit(1);
   return row ?? null;
 }
 

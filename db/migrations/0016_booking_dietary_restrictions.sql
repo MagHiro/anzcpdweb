@@ -1,0 +1,3 @@
+ALTER TABLE "bookings" ADD COLUMN "has_dietary_restrictions" boolean;--> statement-breakpoint
+ALTER TABLE "bookings" ADD COLUMN "dietary_restriction_details" text;--> statement-breakpoint
+ALTER TABLE "bookings" ADD CONSTRAINT "bookings_dietary_restrictions_valid" CHECK (CASE WHEN "bookings"."has_dietary_restrictions" IS TRUE THEN "bookings"."dietary_restriction_details" IS NOT NULL AND char_length(btrim("bookings"."dietary_restriction_details")) BETWEEN 1 AND 500 ELSE "bookings"."dietary_restriction_details" IS NULL END);

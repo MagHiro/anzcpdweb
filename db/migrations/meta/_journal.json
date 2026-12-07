@@ -113,6 +113,13 @@
       "when": 1796306353321,
       "tag": "0015_class_promo_required_class",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1796618028384,
+      "tag": "0016_booking_dietary_restrictions",
+      "breakpoints": true
     }
   ]
 }

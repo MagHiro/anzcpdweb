@@ -346,6 +346,8 @@ export const bookings = pgTable(
     country: countryCodeEnum("country").notNull(),
     professionalIdentifierType: text("professional_identifier_type"),
     professionalIdentifier: text("professional_identifier"),
+    hasDietaryRestrictions: boolean("has_dietary_restrictions"),
+    dietaryRestrictionDetails: text("dietary_restriction_details"),
     createAccountRequested: boolean("create_account_requested").notNull().default(false),
     status: bookingStatusEnum("status").notNull().default("PENDING_PAYMENT"),
     attendance: text("attendance").notNull().default("NOT_RECORDED"),
@@ -380,6 +382,7 @@ export const bookings = pgTable(
     index("bookings_user_created_idx").on(table.userId, table.createdAt),
     index("bookings_email_idx").on(table.email),
     check("bookings_amount_non_negative", sql`${table.amountSnapshot} >= 0`),
+    check("bookings_dietary_restrictions_valid", sql`CASE WHEN ${table.hasDietaryRestrictions} IS TRUE THEN ${table.dietaryRestrictionDetails} IS NOT NULL AND char_length(btrim(${table.dietaryRestrictionDetails})) BETWEEN 1 AND 500 ELSE ${table.dietaryRestrictionDetails} IS NULL END`),
     check("bookings_discount_valid", sql`(${table.discountMinorUnits} = 0 AND ${table.promoCodeId} IS NULL AND ${table.promoCodeSnapshot} IS NULL) OR (${table.discountMinorUnits} > 0 AND ${table.promoCodeId} IS NOT NULL AND ${table.promoCodeSnapshot} IS NOT NULL)`),
   ],
 );

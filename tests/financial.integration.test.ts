@@ -78,6 +78,27 @@ describe.skipIf(!process.env.DATABASE_URL)("financial service regression tests",
     await expect(createBookingCheckout({ ...input, email: "other@example.com" })).rejects.toThrow(/different attendee/);
   });
 
+  it("stores optional dietary answers for classes with on-site attendance only", async () => {
+    const { record } = await fixture("CANCELLED");
+    await db.update(classes).set({ priceMinorUnits: 0, unlimitedCapacity: true }).where(eq(classes.id, record.id));
+    const email = `dietary-${randomUUID()}@example.com`;
+    tokenEmails.push(email);
+    const input = { classSlug: record.slug, fullName: "Test attendee", email, createAccountRequested: false, termsAcceptedAt: new Date(), refundPolicyAcceptedAt: new Date() };
+    const submit = async (dietary: { hasDietaryRestrictions?: boolean; dietaryRestrictionDetails?: string }) => {
+      const { booking } = await createBookingCheckout({ ...input, ...dietary, idempotencyKey: randomUUID() });
+      bookingIds.push(booking.id);
+      return booking;
+    };
+    await expect(submit({ hasDietaryRestrictions: true, dietaryRestrictionDetails: "Peanut allergy" })).resolves.toMatchObject({ hasDietaryRestrictions: null, dietaryRestrictionDetails: null });
+    await db.update(classes).set({ deliveryFormat: "IN_PERSON", venueName: "Test venue", venueAddress: "Test address" }).where(eq(classes.id, record.id));
+    await expect(submit({})).resolves.toMatchObject({ hasDietaryRestrictions: null, dietaryRestrictionDetails: null });
+    await expect(submit({ hasDietaryRestrictions: false, dietaryRestrictionDetails: "Discard this text" })).resolves.toMatchObject({ hasDietaryRestrictions: false, dietaryRestrictionDetails: null });
+    await expect(submit({ hasDietaryRestrictions: true, dietaryRestrictionDetails: "   " })).rejects.toThrow(/dietary restrictions/);
+    await expect(submit({ hasDietaryRestrictions: true, dietaryRestrictionDetails: "  Peanut allergy  " })).resolves.toMatchObject({ hasDietaryRestrictions: true, dietaryRestrictionDetails: "Peanut allergy" });
+    await db.update(classes).set({ deliveryFormat: "HYBRID" }).where(eq(classes.id, record.id));
+    await expect(submit({ hasDietaryRestrictions: true, dietaryRestrictionDetails: "Gluten-free" })).resolves.toMatchObject({ hasDietaryRestrictions: true, dietaryRestrictionDetails: "Gluten-free" });
+  });
+
   it("issues one immutable receipt and one email only after successful payment", async () => {
     const { record, booking, session } = await fixture("PENDING_PAYMENT");
     const meetingLink = "https://meet.example.com/paid-private";
