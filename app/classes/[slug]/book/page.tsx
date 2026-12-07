@@ -50,7 +50,7 @@ export default async function BookClassPage({ params, searchParams }: {
       {back}
       <p className="booking-kicker">Class registration</p>
       <h1>Complete your booking</h1>
-      <p className="booking-intro">Enter your details, check the total, and review your booking before you confirm.</p>
+      <p className="booking-intro">Enter your details to review and confirm your booking.</p>
     </header>
     <BookingForm key={`${slug}:${token.success ? token.data : ""}`} classRecord={bookingClass}
       siteKey={getServerEnv().NEXT_PUBLIC_TURNSTILE_SITE_KEY}

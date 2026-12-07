@@ -19,10 +19,11 @@ const initialState: BookingActionState = { ok: false };
 
 type AppliedPromo = PromoInput & { quote: PromoQuote };
 
-function BookingPrice({ amount, currency, promo, review = false }: {
+function BookingPrice({ amount, currency, promo, automaticDiscount, review = false }: {
   amount: number;
   currency: string;
   promo?: { quote: PromoQuote; code?: string };
+  automaticDiscount: boolean;
   review?: boolean;
 }) {
   const discount = promo?.quote.discountMinorUnits ?? 0;
@@ -30,7 +31,7 @@ function BookingPrice({ amount, currency, promo, review = false }: {
     {promo && <>
       <div><dt>Original price</dt><dd>{formatMoney(amount + discount, currency)}</dd></div>
       <div className="booking-price-discount">
-        <dt>Promo discount{promo.code && <small>{promo.code}</small>}</dt>
+        <dt>{automaticDiscount ? "Previous-class discount" : "Promo discount"}{promo.code && <small>{promo.code}</small>}</dt>
         <dd>−{formatMoney(discount, currency)}</dd>
       </div>
     </>}
@@ -58,6 +59,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
     if (!result.ok) {
       setTurnstileToken("");
       setTurnstileAttempt(attempt => attempt + 1);
+      if (result.fieldErrors?.turnstileToken) dialog.current?.close();
     }
     return result;
   }, initialState);
@@ -70,6 +72,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
   const [reviewError, setReviewError] = useState("");
   const [attempted, setAttempted] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const promoDisclosure = useRef<HTMLDetailsElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const continueButton = useRef<HTMLButtonElement>(null);
   const reviewTitleId = useId();
@@ -79,6 +82,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
   const venueName = classRecord.venueName?.trim();
   const venueAddress = classRecord.venueAddress?.trim();
   const promo = selectedPromo ?? (automaticPromo && { quote: automaticPromo });
+  const automaticDiscount = Boolean(automaticPromo && !selectedPromo);
   const amount = promo?.quote.amount ?? classRecord.priceMinorUnits;
   const currency = promo?.quote.currency ?? classRecord.currency;
   const free = amount === 0;
@@ -112,6 +116,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
     const form = event.currentTarget;
     if (busy || promoPending || !form.reportValidity()) return;
     if (!selectedPromo && allowManualPromo && promoDraft.trim()) {
+      if (promoDisclosure.current) promoDisclosure.current.open = true;
       setPromoError("Apply the promo code or clear the field before reviewing your booking.");
       return;
     }
@@ -161,29 +166,33 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
         </div>
       </div>
       <div className="booking-summary-pricing">
-        <BookingPrice amount={amount} currency={currency} promo={promo} />
-        <p className="booking-summary-note">{free ? "No payment required." : "Secure payment through Stripe."}</p>
+        <BookingPrice amount={amount} currency={currency} promo={promo} automaticDiscount={automaticDiscount} />
+        <div className="booking-summary-footer">
+          <p className="booking-summary-note">{free ? "No payment required." : "Secure payment through Stripe."}</p>
+          {selectedPromo && <button type="button" className="booking-promo-remove focus-ring" disabled={busy} onClick={() => setSelectedPromo(undefined)}>Remove discount</button>}
+        </div>
       </div>
     </aside>
     <div className="booking-form-main">
-    <FormNotice>{reviewError || state.error}</FormNotice>
+    <FormNotice>{reviewError || (!state.fieldErrors?.turnstileToken && state.error)}</FormNotice>
     {invalidPromoLink && <FormNotice tone="info">This promo link is unavailable. No discount has been applied from the link.</FormNotice>}
     {signInHref && <FormNotice tone="info">Booked a previous class? <Link className="underline" href={signInHref}>Sign in</Link> to check for an automatic discount.</FormNotice>}
     <section className="booking-form-section" aria-labelledby="attendee-heading">
       <h2 id="attendee-heading">Attendee details</h2>
-      <p className="booking-section-intro">We’ll send the booking confirmation and receipt to this email address.</p>
+      <p className="booking-section-intro">We’ll email your confirmation and receipt.</p>
       <div className="booking-attendee-fields">
         <Field label="Full name" required error={state.fieldErrors?.fullName}><TextInput name="fullName" autoComplete="name" required /></Field>
         <Field label={`${getIdentifierLabel(classRecord.country)}${classRecord.professionalIdentifierRequired ? "" : " (optional)"}`} required={classRecord.professionalIdentifierRequired} error={state.fieldErrors?.professionalIdentifier}><TextInput name="professionalIdentifier" inputMode={classRecord.country === "AU" ? "numeric" : "text"} placeholder={classRecord.country === "AU" ? "123456" : "IAA-12345"} required={classRecord.professionalIdentifierRequired} /></Field>
-        <Field label="Email address" hint={requiredEmail ? "This discount is linked to your signed-in email." : undefined} required error={state.fieldErrors?.email}>
+        <Field label={requiredEmail ? "Signed-in email" : "Email address"} className={requiredEmail ? "col-span-full" : undefined} hint={requiredEmail ? "Your discount is linked to this email address." : undefined} required={!requiredEmail} error={state.fieldErrors?.email ?? (requiredEmail ? state.fieldErrors?.emailConfirmation : undefined)}>
           <TextInput key={requiredEmail ?? "email"} name="email" type="email" autoComplete="email" required placeholder="you@example.com" defaultValue={requiredEmail} readOnly={Boolean(requiredEmail)} />
         </Field>
-        <Field label="Confirm email address" required error={state.fieldErrors?.emailConfirmation}>
-          <TextInput key={requiredEmail ?? "emailConfirmation"} name="emailConfirmation" type="email" autoComplete="email" required defaultValue={requiredEmail} readOnly={Boolean(requiredEmail)} />
-        </Field>
+        {requiredEmail ? <input key="signed-in-confirmation" type="hidden" name="emailConfirmation" value={requiredEmail} /> :
+          <Field label="Confirm email address" required error={state.fieldErrors?.emailConfirmation}>
+            <TextInput name="emailConfirmation" type="email" autoComplete="email" required />
+          </Field>}
       </div>
-      {classRecord.deliveryFormat !== "ONLINE" && <div className="mt-4 space-y-4">
-        <Field label="Do you have any dietary restrictions? (optional)" hint={classRecord.deliveryFormat === "HYBRID" ? "Please answer if you’ll attend in person." : undefined} error={state.fieldErrors?.dietaryRestrictions}>
+      {classRecord.deliveryFormat !== "ONLINE" && <div className="booking-dietary">
+        <Field label="Dietary restrictions (optional)" className="booking-dietary-choice" hint={classRecord.deliveryFormat === "HYBRID" ? "Please answer if you’ll attend in person." : undefined} error={state.fieldErrors?.dietaryRestrictions}>
           <Select name="dietaryRestrictions" value={dietaryRestrictions} onChange={event => setDietaryRestrictions(event.target.value)}>
             <option value="">Select Yes or No</option>
             <option value="no">No</option>
@@ -195,12 +204,9 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
         </Field>}
       </div>}
     </section>
-    {(promo || allowManualPromo) && <section className="booking-promo" aria-label="Promo discount">
-      {promo && <div className="booking-promo-applied">
-        <p role="status"><span aria-hidden="true">✓</span> {"code" in promo ? `${promo.code} applied` : selectedPromo ? "Promo applied" : "Previous-class discount applied automatically"}</p>
-        {selectedPromo && <Button type="button" variant="quiet" size="sm" disabled={busy} onClick={() => setSelectedPromo(undefined)}>Remove discount</Button>}
-      </div>}
-      {!selectedPromo && allowManualPromo && <div className="booking-promo-entry">
+    {!selectedPromo && allowManualPromo && <details ref={promoDisclosure} className="booking-promo">
+      <summary className="focus-ring">Have a promo code?</summary>
+      <div className="booking-promo-entry">
         <Field label="Promo code" className="min-w-0 flex-1" error={promoError}>
           <TextInput value={promoDraft} disabled={busy || promoPending} maxLength={32} autoComplete="off"
             onChange={event => { setPromoDraft(event.target.value); setPromoError(""); }}
@@ -209,8 +215,8 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
         <Button type="button" variant="secondary" size="md" disabled={busy || promoPending || !promoDraft.trim()} onClick={applyPromo}>
           {promoPending ? "Checking…" : "Apply"}
         </Button>
-      </div>}
-    </section>}
+      </div>
+    </details>}
     <section className="booking-form-section booking-agreements" aria-labelledby="confirmation-heading">
       <h2 id="confirmation-heading">Booking terms</h2>
       <div className="booking-policy-list">
@@ -220,11 +226,9 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
       {!accountEmail && <label className="booking-account-option"><input type="checkbox" name="createAccountRequested" /><span>Create an account to manage my bookings.<small>We’ll email a setup link after {free ? "confirmation" : "payment"}.</small></span></label>}
     </section>
     <div className="booking-form-footer">
-      <Turnstile key={turnstileAttempt} siteKey={siteKey} onToken={setTurnstileToken} compactOnNarrowScreens />
-      <div className="booking-form-next">
-        <button ref={reviewButton} type="submit" aria-haspopup="dialog" disabled={busy || promoPending} className="booking-submit focus-ring">Review booking <ArrowRight /></button>
-        <p>Check your details before {free ? "confirming" : "payment"}.</p>
-      </div>
+      {siteKey && <Turnstile key={turnstileAttempt} siteKey={siteKey} onToken={setTurnstileToken} compactOnNarrowScreens appearance="interaction-only" />}
+      {state.fieldErrors?.turnstileToken && !turnstileToken && <FormNotice className="mb-3">{state.fieldErrors.turnstileToken}</FormNotice>}
+      <button ref={reviewButton} type="submit" aria-haspopup="dialog" disabled={busy || promoPending} className="booking-submit focus-ring">Review booking <ArrowRight /></button>
     </div>
     <dialog ref={dialog} className="booking-review-dialog" aria-labelledby={reviewTitleId} onCancel={event => { event.preventDefault(); closeReview(); }} onClose={() => reviewButton.current?.focus()}>
       <div className="booking-review-heading"><h2 id={reviewTitleId}>Review your booking</h2><button type="button" className="booking-review-close focus-ring" aria-label="Close review" disabled={busy} onClick={closeReview}><CloseIcon /></button></div>
@@ -237,7 +241,7 @@ export function BookingForm({ classRecord, siteKey, accountEmail, signInHref, al
           <div><dt>Attendee</dt><dd>{review.name}</dd></div>
           <div><dt>Confirmation email</dt><dd>{review.email}</dd></div>
         </dl>
-        <BookingPrice amount={amount} currency={currency} promo={promo} review />
+        <BookingPrice amount={amount} currency={currency} promo={promo} automaticDiscount={automaticDiscount} review />
       </>}
       <FormNotice>{attempted && !busy ? state.error : undefined}</FormNotice>
       <div className="booking-review-actions">
