@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
-import { bookings, emailOutbox, paymentReceipts, payments } from "@/db/schema";
+import { bookings, classes, emailOutbox, paymentReceipts, payments } from "@/db/schema";
 import { getDb } from "@/lib/db";
 import { getServerEnv } from "@/lib/env";
 import { formatMoney } from "@/lib/utils";
 import { createAccountToken } from "@/server/auth/tokens";
 import { queueEmail } from "@/server/email/service";
+import { formatEventSchedule } from "@/server/email/event-schedule";
 
 export function receiptNumber(id: string) {
   return `R-${id.replaceAll("-", "").toUpperCase()}`;
@@ -39,9 +40,12 @@ export async function enqueuePaymentReceipt(bookingId: string) {
   const dedupeKey = `payment-receipt:${receipt.id}`;
   const [existing] = await getDb().select({ id: emailOutbox.id }).from(emailOutbox).where(eq(emailOutbox.dedupeKey, dedupeKey)).limit(1);
   if (existing) return;
+  const [activity] = await getDb().select({ startAt: classes.startAt, endAt: classes.endAt, timezone: classes.timezone })
+    .from(bookings).innerJoin(classes, eq(bookings.classId, classes.id)).where(eq(bookings.id, bookingId)).limit(1);
   const token = await createAccountToken({ email: receipt.recipientEmail, purpose: "GUEST_BOOKING_ACCESS", bookingId, expiresInMs: 30 * 24 * 60 * 60 * 1000 });
   await queueEmail({ type: "PAYMENT_RECEIPT", email: receipt.recipientEmail, name: receipt.recipientName,
     receiptNumber: receiptNumber(receipt.id), receiptId: receipt.id, classTitle: receipt.classTitle,
+    schedule: activity && formatEventSchedule(activity),
     amount: formatMoney(receipt.amountPaid, receipt.currency),
     promo: receipt.promoCode && receipt.originalAmount !== null ? {
       code: receipt.promoCode,

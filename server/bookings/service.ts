@@ -4,9 +4,10 @@ import { getCountryConfig } from "@/lib/domain/countries";
 import { dietaryRestrictionDetailsSchema, professionalIdentifierSchema } from "@/lib/validation";
 import { getDb, type Database } from "@/lib/db";
 import { getServerEnv } from "@/lib/env";
-import { formatDateTime, formatMoney, makePublicBookingReference } from "@/lib/utils";
+import { formatMoney, makePublicBookingReference } from "@/lib/utils";
 import { createAccountToken } from "@/server/auth/tokens";
 import { queueEmail } from "@/server/email/service";
+import { formatEventSchedule } from "@/server/email/event-schedule";
 import { getStripe } from "@/server/payments/stripe";
 import { stripeIntegrationMetadata } from "@/server/payments/integration";
 import { assertBookingTransition } from "@/server/bookings/transitions";
@@ -428,7 +429,7 @@ async function enqueueBookingFulfilmentEmails(booking: typeof bookings.$inferSel
   const confirmationDedupeKey = `booking-confirmation:${reference}`;
   const [existingConfirmation] = await getDb().select({ id: emailOutbox.id }).from(emailOutbox).where(eq(emailOutbox.dedupeKey, confirmationDedupeKey)).limit(1);
   if (!existingConfirmation) {
-    const [activity] = await getDb().select({ startAt: classes.startAt, meetingLink: classes.meetingLink }).from(classes).where(eq(classes.id, booking.classId)).limit(1);
+    const [activity] = await getDb().select({ startAt: classes.startAt, endAt: classes.endAt, timezone: classes.timezone, meetingLink: classes.meetingLink }).from(classes).where(eq(classes.id, booking.classId)).limit(1);
     if (!activity) throw new Error("Confirmation activity was not found.");
     const guestAccessToken = booking.userId ? undefined : await createAccountToken({ email: booking.email, purpose: "GUEST_BOOKING_ACCESS", bookingId: booking.id, expiresInMs: 30 * 24 * 60 * 60 * 1000 });
     await queueEmail({
@@ -437,8 +438,7 @@ async function enqueueBookingFulfilmentEmails(booking: typeof bookings.$inferSel
       name: booking.fullName,
       bookingReference: reference,
       classTitle: booking.classTitleSnapshot,
-      classDate: formatDateTime(activity.startAt, booking.timezoneSnapshot),
-      classTimezone: booking.timezoneSnapshot,
+      schedule: formatEventSchedule(activity),
       meetingLink: activity.meetingLink ?? undefined,
       detailUrl: guestAccessToken ? `${env.APP_URL}/booking/confirmation?token=${encodeURIComponent(guestAccessToken)}` : `${env.APP_URL}/account/bookings/${booking.id}`,
       amount: formatMoney(booking.amountSnapshot, booking.currencySnapshot),
@@ -497,7 +497,7 @@ export async function cancelBookingByAdmin(bookingId: string) {
     return updated ?? booking;
   });
   try {
-    const [classRecord] = await db.select({ slug: classes.slug }).from(classes).where(eq(classes.id, updated.classId)).limit(1);
+    const [classRecord] = await db.select({ slug: classes.slug, startAt: classes.startAt, endAt: classes.endAt, timezone: classes.timezone }).from(classes).where(eq(classes.id, updated.classId)).limit(1);
     const env = getServerEnv();
     await queueEmail({
       type: "BOOKING_CANCELLED",
@@ -505,6 +505,7 @@ export async function cancelBookingByAdmin(bookingId: string) {
       name: updated.fullName,
       bookingReference: makePublicBookingReference(updated.id),
       classTitle: updated.classTitleSnapshot,
+      schedule: classRecord && formatEventSchedule(classRecord),
       reason: "If a payment was captured, any refund is handled as a separate operational action.",
       detailUrl: updated.userId ? `${env.APP_URL}/account/bookings/${updated.id}` : `${env.APP_URL}/classes/${classRecord?.slug ?? "classes"}`,
     }, `booking-cancelled:${updated.id}`);

@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { makePublicBookingReference, slugify } from "@/lib/utils";
 import { getServerEnv } from "@/lib/env";
 import { queueEmail } from "@/server/email/service";
+import { formatEventSchedule } from "@/server/email/event-schedule";
 
 export async function saveCategory(input: {
   id?: string;
@@ -305,9 +306,10 @@ export async function cancelClass(id: string) {
     return { classRecord: updated, affected };
   });
   const env = getServerEnv();
+  const schedule = formatEventSchedule(result.classRecord);
   for (const booking of result.affected) {
     try {
-      await queueEmail({ type: "BOOKING_CANCELLED", email: booking.email, name: booking.fullName, bookingReference: makePublicBookingReference(booking.id), classTitle: booking.classTitle, reason: "The class has been cancelled. Any payment or refund handling is a separate operational action.", detailUrl: booking.userId ? `${env.APP_URL}/account/bookings/${booking.id}` : `${env.APP_URL}/classes/${result.classRecord.slug}` }, `class-cancelled:${id}:${booking.id}`);
+      await queueEmail({ type: "BOOKING_CANCELLED", email: booking.email, name: booking.fullName, bookingReference: makePublicBookingReference(booking.id), classTitle: booking.classTitle, schedule, reason: "The class has been cancelled. Any payment or refund handling is a separate operational action.", detailUrl: booking.userId ? `${env.APP_URL}/account/bookings/${booking.id}` : `${env.APP_URL}/classes/${result.classRecord.slug}` }, `class-cancelled:${id}:${booking.id}`);
     } catch (error) {
       console.error("[class-cancellation-email]", { classId: id, bookingId: booking.id, errorCategory: error instanceof Error ? error.name : "unknown" });
     }

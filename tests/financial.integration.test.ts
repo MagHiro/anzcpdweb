@@ -11,7 +11,7 @@ import { cancelBookingByAdmin, createBookingCheckout, markCheckoutCompleted, mar
 import { cancelClass, deleteSourceReference, publishClass, replaceClassSources, saveSourceReference } from "@/server/catalogue/service";
 import { syncPaymentRefundTotals, syncRefundFromStripe } from "@/server/payments/refunds";
 import { getPublishedClassBySlug, getPublishedClasses } from "@/server/catalogue/queries";
-import { makePublicBookingReference } from "@/lib/utils";
+import { formatDateTime, makePublicBookingReference } from "@/lib/utils";
 import { getBookingPromo, promoUsageCount } from "@/server/bookings/promos";
 import * as stripe from "@/server/payments/stripe";
 
@@ -67,12 +67,14 @@ describe.skipIf(!process.env.DATABASE_URL)("financial service regression tests",
     // Confirmation and account setup are queued through the regular fulfilment flow.
     const confirmations = await db.select().from(emailOutbox).where(eq(emailOutbox.recipientEmail, input.email));
     expect(confirmations.filter(message => message.messageType === "BOOKING_CONFIRMATION")).toHaveLength(1);
-    expect(confirmations.find(message => message.messageType === "BOOKING_CONFIRMATION")?.payload).toMatchObject({ meetingLink: "https://meet.example.com/free-private" });
+    const schedule = { start: formatDateTime(record.startAt, record.timezone), end: formatDateTime(record.endAt, record.timezone), timezone: record.timezone };
+    expect(confirmations.find(message => message.messageType === "BOOKING_CONFIRMATION")?.payload).toMatchObject({ meetingLink: "https://meet.example.com/free-private", schedule });
     expect(confirmations.filter(message => message.messageType !== "BOOKING_CONFIRMATION").every(message => !("meetingLink" in (message.payload as object)))).toBe(true);
     expect(confirmations.filter(message => message.messageType === "ACCOUNT_SETUP")).toHaveLength(1);
     const receiptMessages = confirmations.filter(message => message.messageType === "PAYMENT_RECEIPT");
     expect(receiptMessages).toHaveLength(1);
     expect((receiptMessages[0].payload as { noPaymentRequired: boolean }).noPaymentRequired).toBe(true);
+    expect(receiptMessages[0].payload).toMatchObject({ schedule });
     expect(await receiptEmailAttachments(receiptMessages[0].payload as EmailMessage)).toHaveLength(1);
     await expect(createBookingCheckout({ ...input, idempotencyKey: randomUUID() })).rejects.toThrow(/sold out/);
     await expect(createBookingCheckout({ ...input, email: "other@example.com" })).rejects.toThrow(/different attendee/);

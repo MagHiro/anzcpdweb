@@ -13,6 +13,7 @@ import { materialAttachments } from "./resource-attachments";
 import { renderReceiptPdf } from "@/server/payments/receipt-pdf";
 import { renderClassBuilderEmail, renderMessage } from "./render";
 import { refreshEventReminder, type EventReminderMessage } from "./reminders";
+import { formatEventSchedule, type EventSchedule } from "./event-schedule";
 
 let smtpTransporter: Transporter | undefined;
 
@@ -27,6 +28,7 @@ export type EmailMessage =
       receiptId?: string;
       noPaymentRequired?: boolean;
       classTitle: string;
+      schedule?: EventSchedule;
       amount: string;
       promo?: { code: string; originalAmount: string; discount: string };
       url: string;
@@ -43,7 +45,8 @@ export type EmailMessage =
       name: string;
       bookingReference: string;
       classTitle: string;
-      classDate: string;
+      schedule?: EventSchedule;
+      classDate?: string;
       classTimezone?: string;
       meetingLink?: string;
       detailUrl: string;
@@ -55,6 +58,7 @@ export type EmailMessage =
       name: string;
       bookingReference: string;
       classTitle: string;
+      schedule?: EventSchedule;
       reason: string;
       detailUrl: string;
     }
@@ -214,6 +218,15 @@ async function deliverQueuedEmail(message: EmailMessage) {
     const refreshed = await refreshEventReminder(message);
     if (!refreshed) return false;
     message = refreshed;
+  }
+  if (message.type === "BOOKING_CONFIRMATION" && !message.schedule) {
+    // Older outbox entries only stored a start date and the public booking reference.
+    const matches = await db.select({ startAt: classes.startAt, endAt: classes.endAt, timezone: classes.timezone })
+      .from(bookings).innerJoin(classes, eq(bookings.classId, classes.id)).where(and(
+        eq(bookings.email, message.email),
+        sql`'CPD-' || upper(left(replace(${bookings.id}::text, '-', ''), 8)) = ${message.bookingReference}`,
+      )).limit(2);
+    if (matches.length === 1) message = { ...message, schedule: formatEventSchedule(matches[0]) };
   }
   await deliverRenderedEmail(message.email, await renderMessage(message), await receiptEmailAttachments(message));
   return true;

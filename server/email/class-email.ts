@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { EventSchedule } from "./event-schedule";
 
 export const classEmailSchema = z.object({
   classId: z.uuid(),
@@ -21,7 +22,7 @@ export type ClassEmailMessage = {
   name: string;
   template: ResourceTemplate;
   url: string;
-  eventDate?: string;
+  schedule?: EventSchedule;
   eventLocation?: string;
   meetingLink?: string;
   attendanceInfo?: string;

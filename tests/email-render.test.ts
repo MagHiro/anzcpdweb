@@ -4,25 +4,25 @@ import type { EmailMessage } from "../server/email/service";
 
 const base = { email: "alex@example.com", name: "Alex <script>alert(1)</script>" };
 const url = "https://example.com/private?token=sample&next=booking";
+const schedule = { start: "17 Nov 2026, 11:00 am", end: "18 Nov 2026, 1:00 pm", timezone: "Australia/Sydney" };
 const messages: EmailMessage[] = [
   { ...base, type: "EMAIL_VERIFICATION", url },
   { ...base, type: "PASSWORD_RESET", url },
   { ...base, type: "ACCOUNT_SETUP", url },
   { ...base, type: "ACCOUNT_CLAIM", url },
-  { ...base, type: "PAYMENT_RECEIPT", url, receiptNumber: "R-123", classTitle: "Ethics & practice", amount: "AUD 120.00" },
-  { ...base, type: "BOOKING_CONFIRMATION", detailUrl: url, bookingReference: "B-123", classTitle: "Ethics & practice", classDate: "30 November 2026", amount: "AUD 120.00" },
-  { ...base, type: "BOOKING_CANCELLED", detailUrl: url, bookingReference: "B-123", classTitle: "Ethics & practice", reason: "Class cancelled; refunds are handled separately." },
+  { ...base, type: "PAYMENT_RECEIPT", url, receiptNumber: "R-123", classTitle: "Ethics & practice", schedule, amount: "AUD 120.00" },
+  { ...base, type: "BOOKING_CONFIRMATION", detailUrl: url, bookingReference: "B-123", classTitle: "Ethics & practice", schedule, amount: "AUD 120.00" },
+  { ...base, type: "BOOKING_CANCELLED", detailUrl: url, bookingReference: "B-123", classTitle: "Ethics & practice", schedule, reason: "Class cancelled; refunds are handled separately." },
   { ...base, type: "REFUND_STATUS", detailUrl: url, bookingReference: "B-123", amount: "AUD 120.00", status: "succeeded" },
 ];
 
 describe("React Email templates", () => {
-  it.each(["Pacific/Auckland", "Australia/Sydney", "Australia/Perth"])("includes the event timezone %s in confirmation HTML and plain text", async classTimezone => {
+  it("keeps the start date for legacy confirmation payloads with no end date", async () => {
     const confirmation = messages[5];
     if (confirmation.type !== "BOOKING_CONFIRMATION") throw new Error("Expected confirmation");
-    const result = await renderMessage({ ...confirmation, classDate: "17 Nov 2026, 11:00 am", classTimezone });
-    const dateWithTimezone = `17 Nov 2026, 11:00 am (${classTimezone})`;
-    expect(result.html.replace(/<!--.*?-->/g, "")).toContain(dateWithTimezone);
-    expect(result.text).toContain(dateWithTimezone);
+    const result = await renderMessage({ ...confirmation, schedule: undefined, classDate: schedule.start, classTimezone: schedule.timezone });
+    expect(result.text).toContain(`Starts: ${schedule.start} (${schedule.timezone})`);
+    expect(result.text).not.toContain("Ends:");
   });
   it("includes the optional meeting link with class details only when provided", async () => {
     const confirmation = messages[5];
@@ -31,7 +31,7 @@ describe("React Email templates", () => {
     const result = await renderMessage({ ...confirmation, meetingLink });
     expect(result.text).toContain(meetingLink);
     expect(result.text).toContain(confirmation.classTitle);
-    expect(result.text).toContain(confirmation.classDate);
+    expect(result.text).toContain(schedule.start);
     expect(result.html).toContain('href="https://meet.example.com/class?code=private&amp;key=123"');
     expect((await renderMessage(confirmation)).text).not.toContain("Meeting link:");
   });
@@ -62,6 +62,12 @@ describe("React Email templates", () => {
     expect(result.text).toContain(url);
     if ("bookingReference" in message) expect(result.text).toContain(message.bookingReference);
     if ("amount" in message) expect(result.text).toContain(message.amount);
+    if ("schedule" in message) {
+      expect(result.html).toContain("<strong>Starts:</strong>");
+      expect(result.html).toContain("<strong>Ends:</strong>");
+      expect(result.text).toContain(`Starts: ${schedule.start} (${schedule.timezone})`);
+      expect(result.text).toContain(`Ends: ${schedule.end} (${schedule.timezone})`);
+    }
     if (message.type === "PAYMENT_RECEIPT") {
       expect(result.text).toContain("does not confirm attendance");
       expect(result.text).toContain("The PDF receipt is attached.");

@@ -8,6 +8,8 @@ it.each(["MATERIALS", "RECORDING", "BOTH"] as const)("includes event details in 
   const rendered = await renderMessage({ type: "RESOURCE_SHARE", classId: "class", campaignId: "campaign", template, email: "test@example.com", name: "Alex", url: "https://example.com/account/bookings", ...details });
   for (const content of [rendered.html, rendered.text]) {
     expect(content).toContain(activity.title);
+    expect(content).toContain("Starts:");
+    expect(content).toContain("Ends:");
     expect(content).toContain("17 Nov 2026");
     expect(content).toContain("11:00 am");
     expect(content).toContain("1:00 pm");

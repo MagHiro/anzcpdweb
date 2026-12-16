@@ -1,6 +1,7 @@
 import { and, eq, gt, inArray, lte } from "drizzle-orm";
 import { bookings, classes, emailOutbox } from "@/db/schema";
 import { getDb } from "@/lib/db";
+import { formatEventSchedule, type EventSchedule } from "./event-schedule";
 
 export type EventReminderMessage = {
   type: "EVENT_REMINDER";
@@ -11,8 +12,7 @@ export type EventReminderMessage = {
   email: string;
   name: string;
   classTitle: string;
-  classDate: string;
-  classTime: string;
+  schedule: EventSchedule;
   deliveryFormat: "ONLINE" | "IN_PERSON" | "HYBRID";
   meetingLink?: string;
   venueName?: string;
@@ -29,12 +29,15 @@ export function reminderIsDue(startAt: Date, daysBefore: 1 | 3, now: Date) {
   return now.getTime() >= due && now.getTime() < due + hour;
 }
 
-export function messageFor(booking: typeof bookings.$inferSelect, activity: typeof classes.$inferSelect, daysBefore: 1 | 3): EventReminderMessage {
+export function messageFor(
+  booking: Pick<typeof bookings.$inferSelect, "id" | "email" | "fullName">,
+  activity: Pick<typeof classes.$inferSelect, "title" | "startAt" | "endAt" | "timezone" | "deliveryFormat" | "meetingLink" | "venueName" | "venueAddress">,
+  daysBefore: 1 | 3,
+): EventReminderMessage {
   return {
     type: "EVENT_REMINDER", bookingId: booking.id, eventStartAt: activity.startAt.toISOString(), daysBefore,
     email: booking.email, name: booking.fullName, classTitle: activity.title,
-    classDate: new Intl.DateTimeFormat("en-AU", { timeZone: activity.timezone, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(activity.startAt),
-    classTime: `${new Intl.DateTimeFormat("en-AU", { timeZone: activity.timezone, hour: "numeric", minute: "2-digit", timeZoneName: "longOffset" }).format(activity.startAt)} (${activity.timezone})`,
+    schedule: formatEventSchedule(activity),
     deliveryFormat: activity.deliveryFormat, meetingLink: activity.meetingLink ?? undefined,
     venueName: activity.venueName ?? undefined, venueAddress: activity.venueAddress ?? undefined,
   };

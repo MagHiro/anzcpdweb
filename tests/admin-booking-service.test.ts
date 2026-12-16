@@ -22,7 +22,9 @@ beforeEach(() => {
   vi.resetAllMocks(); inserted.length = 0;
   // Account lookup, idempotency lookup, locked class, retry lookup, duplicate,
   // capacity refresh, confirmation dedupe, confirmation class details.
-  results = [[{ id: "user" }], [], [activity], [], [], [activity], [], [{ startAt: new Date(), meetingLink: null }]];
+  results = [[{ id: "user" }], [], [activity], [], [], [activity], [], [{
+    startAt: new Date("2026-11-17T00:00:00Z"), endAt: new Date("2026-11-18T00:00:00Z"), timezone: activity.timezone, meetingLink: null,
+  }]];
   mocks.select.mockImplementation(query);
   mocks.insert.mockImplementation(table => ({ values: (values: Record<string, unknown>) => {
     inserted.push({ table, values });
