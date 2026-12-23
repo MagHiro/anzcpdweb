@@ -33,7 +33,6 @@ function automaticFeedbackDue(db: Pick<Database, "select">, now: Date) {
   return and(
     eq(classes.automaticFeedbackEmail, true), inArray(classes.status, automaticFeedbackStatuses),
     gte(classes.endAt, rollout), lte(classes.endAt, new Date(now.getTime() - hour)),
-    gt(classes.endAt, new Date(now.getTime() - hour - recoveryWindow)),
     sql`coalesce(${bookings.confirmedAt}, ${bookings.createdAt}) <= ${classes.endAt} + interval '1 hour'`,
   );
 }
@@ -52,7 +51,7 @@ async function queueInvitations(db: Pick<Database, "select" | "selectDistinctOn"
     .from(classes).innerJoin(bookings, eq(bookings.classId, classes.id))
     .where(and(eligibleFeedbackBooking, noFeedbackResponse(db), manual
       ? and(eq(classes.id, manualClassId), feedbackClassEnded(now))
-      : and(automaticFeedbackDue(db, now), notExists(existingInvitation))))
+      : and(automaticFeedbackDue(db, now), gt(classes.endAt, new Date(now.getTime() - hour - recoveryWindow)), notExists(existingInvitation))))
     .orderBy(classes.id, feedbackBookingEmail);
 
   let queued = 0;

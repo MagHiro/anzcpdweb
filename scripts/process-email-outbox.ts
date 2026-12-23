@@ -7,7 +7,7 @@ import { enqueueAutomaticFeedback } from "@/server/email/feedback";
 async function main() {
   console.log({ remindersQueued: await enqueueEventReminders() });
   console.log({ feedbackQueued: await enqueueAutomaticFeedback() });
-  console.log(await processEmailOutbox(50));
+  console.log(await processEmailOutbox());
 }
 
 void main().catch((error: unknown) => {

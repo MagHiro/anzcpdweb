@@ -5,7 +5,7 @@ import { account, session, user, verification, twoFactor as twoFactorTable } fro
 import { twoFactor } from "better-auth/plugins";
 import { getDb } from "@/lib/db";
 import { getServerEnv } from "@/lib/env";
-import { queueEmail } from "@/server/email/service";
+import { emailVerificationLifetimeSeconds, passwordResetLifetimeSeconds, queueEmail } from "@/server/email/service";
 import { linkVerifiedEmailBookings } from "@/server/auth/tokens";
 import { REMEMBERED_SESSION_SECONDS } from "@/lib/session-duration";
 
@@ -57,13 +57,14 @@ export const auth = betterAuth({
     minPasswordLength: 12,
     maxPasswordLength: 128,
     revokeSessionsOnPasswordReset: true,
-    resetPasswordTokenExpiresIn: 30 * 60,
+    resetPasswordTokenExpiresIn: passwordResetLifetimeSeconds,
     requireEmailVerification: true,
     sendResetPassword: async ({ user: resetUser, url }) => {
       await queueEmail({ type: "PASSWORD_RESET", email: resetUser.email, name: resetUser.name, url });
     },
   },
   emailVerification: {
+    expiresIn: emailVerificationLifetimeSeconds,
     sendOnSignUp: true,
     autoSignInAfterVerification: false,
     sendVerificationEmail: async ({ user: verificationUser, url }) => {

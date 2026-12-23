@@ -69,7 +69,7 @@ export function LoginForm({ siteKey, redirectTo }: { siteKey?: string; redirectT
 
   return <form onSubmit={submit} className="space-y-5">
     <FormNotice>{error}</FormNotice>
-    {resendProof && (resent ? <FormNotice tone="success">Check your inbox for a new verification link. After verifying, sign in again.</FormNotice> :
+    {resendProof && (resent ? <FormNotice tone="success">A new verification link is queued. Delivery may take a few minutes. After verifying, sign in again.</FormNotice> :
       <div className="space-y-2">
         <FormNotice tone="info">Verify your email before signing in.</FormNotice>
         <Button type="button" variant="secondary" disabled={resending} onClick={resendVerification}>{resending ? "Sending…" : "Resend verification email"}</Button>

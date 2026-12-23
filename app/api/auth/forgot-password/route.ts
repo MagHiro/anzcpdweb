@@ -22,5 +22,5 @@ export async function POST(request: Request) {
   } catch {
     // Deliberately return the same response for unknown and known addresses.
   }
-  return NextResponse.json({ ok: true, message: "If an account exists for that email, we’ve sent reset instructions." });
+  return NextResponse.json({ ok: true, message: "If an account exists for that email, reset instructions are queued. Delivery may take a few minutes." });
 }

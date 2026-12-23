@@ -70,6 +70,10 @@ export async function refreshEventReminder(message: EventReminderMessage, now = 
     .innerJoin(classes, eq(bookings.classId, classes.id)).where(eq(bookings.id, message.bookingId)).limit(1);
   if (!row || !activeBookings.includes(row.booking.status as typeof activeBookings[number]) ||
     !activeClasses.includes(row.activity.status as typeof activeClasses[number]) ||
-    row.activity.startAt.toISOString() !== message.eventStartAt || (message.manual ? row.activity.startAt <= now : !reminderIsDue(row.activity.startAt, message.daysBefore, now))) return null;
+    row.activity.startAt.toISOString() !== message.eventStartAt || row.activity.startAt <= now) return null;
+  // A queued reminder can wait beyond the scheduling window. Drop the older
+  // three-day reminder once the one-day reminder is due to avoid duplicates.
+  const remaining = row.activity.startAt.getTime() - now.getTime();
+  if (!message.manual && (remaining > message.daysBefore * 24 * hour || (message.daysBefore === 3 && remaining <= 24 * hour))) return null;
   return { ...messageFor(row.booking, row.activity, message.daysBefore), ...(message.manual ? { manual: true } : {}) };
 }

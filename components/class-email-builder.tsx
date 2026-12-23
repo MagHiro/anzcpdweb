@@ -99,7 +99,7 @@ export function ClassEmailBuilder({ classId, draft, materials, recipientCount, a
       const result = await response.json().catch(() => null);
       if (!response.ok) throw new Error(result?.error ?? "The request failed. Try again.");
       if (action === "send") pending.current = null;
-      setSuccess(action === "save" ? "Draft saved." : action === "test" ? `Test email sent to ${testEmail.trim()}.` : `${result.count} ${result.count === 1 ? "email" : "emails"} queued.`);
+      setSuccess(action === "save" ? "Draft saved." : action === "test" ? `Test email queued for ${testEmail.trim()}.` : `${result.count} ${result.count === 1 ? "email" : "emails"} queued.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The request failed. Try again.");
     } finally { setBusy(undefined); }

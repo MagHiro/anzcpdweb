@@ -3,7 +3,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { and, asc, eq, inArray, lte, lt, or, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 import { getServerEnv, resolveEmailProvider, type ServerEnv } from "@/lib/env";
-import { bookings, classes, classEmailCampaigns, classResources, emailOutbox, paymentReceipts } from "@/db/schema";
+import { bookings, classes, classEmailCampaigns, classResources, emailOutbox, paymentReceipts, settings } from "@/db/schema";
 import { activeClassBookings, classEmailAttachments, classEmailParticipantValues } from "./class-email-builder";
 import { resourceEventDetails } from "./resource-event";
 import type { ClassEmailMessage } from "./class-email";
@@ -17,6 +17,27 @@ import { formatEventSchedule, type EventSchedule } from "./event-schedule";
 import { refreshFeedbackInvitation, type FeedbackInvitation } from "./feedback";
 
 let smtpTransporter: Transporter | undefined;
+const deliveryKey = "email_outbox_next_delivery";
+const deliveryIntervalMs = 5 * 60 * 1000;
+export const emailVerificationLifetimeSeconds = 60 * 60;
+export const passwordResetLifetimeSeconds = 30 * 60;
+
+type QueuedClassTest = {
+  classId: string;
+  subject: string;
+  html: string;
+  values: Record<string, string>;
+  attachmentIds: string[];
+};
+
+export async function queueClassTestEmail(recipientEmail: string, payload: QueuedClassTest) {
+  await getDb().insert(emailOutbox).values({
+    dedupeKey: `class-builder-test:${crypto.randomUUID()}`,
+    messageType: "CLASS_BUILDER_TEST",
+    recipientEmail,
+    payload,
+  });
+}
 
 export type EmailMessage =
   | ClassEmailMessage
@@ -144,7 +165,7 @@ export async function receiptEmailAttachments(message: EmailMessage): Promise<Ar
   return [{ filename: `ANZ-Receipt-${receipt.id}.pdf`, content: await renderReceiptPdf(receipt), contentType: "application/pdf" }];
 }
 
-export async function deliverRenderedEmail(email: string, rendered: { subject: string; html: string; text: string }, attachments: Awaited<ReturnType<typeof receiptEmailAttachments>>): Promise<void> {
+async function deliverRenderedEmail(email: string, rendered: { subject: string; html: string; text: string }, attachments: Awaited<ReturnType<typeof receiptEmailAttachments>>): Promise<void> {
   const env = getServerEnv();
   const provider = resolveEmailProvider(env);
 
@@ -185,7 +206,12 @@ export async function deliverRenderedEmail(email: string, rendered: { subject: s
   console.info("[email:development]", { to: maskEmail(email), subject: rendered.subject });
 }
 
-async function deliverClassBuilderEmail(row: typeof emailOutbox.$inferSelect) {
+async function prepareClassBuilderEmail(row: typeof emailOutbox.$inferSelect) {
+  if (row.messageType === "CLASS_BUILDER_TEST") {
+    const { classId, subject, html, values, attachmentIds } = row.payload as QueuedClassTest;
+    const attachments = await classEmailAttachments(classId, attachmentIds);
+    return { email: row.recipientEmail, rendered: renderClassBuilderEmail({ subject, html }, values), attachments };
+  }
   const db = getDb();
   const { campaignId, bookingId } = row.payload as { campaignId: string; bookingId: string };
   const [campaign] = await db.select().from(classEmailCampaigns).where(eq(classEmailCampaigns.id, campaignId));
@@ -193,14 +219,25 @@ async function deliverClassBuilderEmail(row: typeof emailOutbox.$inferSelect) {
   const [participant] = await db.select({ id: bookings.id, fullName: bookings.fullName }).from(bookings).where(and(
     activeClassBookings(campaign.classId), eq(bookings.id, bookingId), sql`lower(trim(${bookings.email})) = ${row.recipientEmail}`,
   ));
-  if (!participant) return false;
+  if (!participant) return null;
   const values = { ...campaign.classValues, ...classEmailParticipantValues({ ...participant, email: row.recipientEmail }) };
   const attachments = await classEmailAttachments(campaign.classId, campaign.attachmentIds);
-  await deliverRenderedEmail(row.recipientEmail, renderClassBuilderEmail(campaign, values), attachments);
-  return true;
+  return { email: row.recipientEmail, rendered: renderClassBuilderEmail(campaign, values), attachments };
 }
 
-async function deliverQueuedEmail(message: EmailMessage) {
+async function prepareQueuedEmail(row: typeof emailOutbox.$inferSelect) {
+  if (row.messageType === "CLASS_BUILDER_EMAIL" || row.messageType === "CLASS_BUILDER_TEST") return prepareClassBuilderEmail(row);
+  if (row.messageType === "CLASS_FEEDBACK") {
+    const invitation = await refreshFeedbackInvitation(row.payload as FeedbackInvitation, row.recipientEmail);
+    return invitation ? { email: invitation.email, rendered: await renderMessage(invitation), attachments: [] } : null;
+  }
+  // CLASS_EMAIL belongs to the retired free-form composer.
+  if (row.messageType === "CLASS_EMAIL") return null;
+  const linkLifetime = row.messageType === "PASSWORD_RESET" ? passwordResetLifetimeSeconds
+    : row.messageType === "EMAIL_VERIFICATION" ? emailVerificationLifetimeSeconds : null;
+  if (linkLifetime && row.createdAt.getTime() + linkLifetime * 1000 <= Date.now() + deliveryIntervalMs) return null;
+
+  let message = row.payload as EmailMessage;
   const db = getDb();
   if (message.type === "RESOURCE_SHARE") {
     const [activity] = await db.select().from(classes).where(eq(classes.id, message.classId)).limit(1);
@@ -213,11 +250,11 @@ async function deliverQueuedEmail(message: EmailMessage) {
       sql`lower(trim(${bookings.email})) = ${message.email.toLowerCase()}`,
       inArray(bookings.status, ["CONFIRMED", "PARTIALLY_REFUNDED"]),
     )).limit(1);
-    if (!participant) return false;
+    if (!participant) return null;
   }
   if (message.type === "EVENT_REMINDER") {
     const refreshed = await refreshEventReminder(message);
-    if (!refreshed) return false;
+    if (!refreshed) return null;
     message = refreshed;
   }
   if (message.type === "BOOKING_CONFIRMATION" && !message.schedule) {
@@ -229,26 +266,36 @@ async function deliverQueuedEmail(message: EmailMessage) {
       )).limit(2);
     if (matches.length === 1) message = { ...message, schedule: formatEventSchedule(matches[0]) };
   }
-  await deliverRenderedEmail(message.email, await renderMessage(message), await receiptEmailAttachments(message));
-  return true;
+  return { email: message.email, rendered: await renderMessage(message), attachments: await receiptEmailAttachments(message) };
 }
 
-async function deliverFeedbackInvitation(row: typeof emailOutbox.$inferSelect) {
-  const message = await refreshFeedbackInvitation(row.payload as FeedbackInvitation, row.recipientEmail);
-  if (!message) return false;
-  await deliverRenderedEmail(message.email, await renderMessage(message), []);
-  return true;
+export async function processEmailOutbox(limit = 50): Promise<{ sent: number; failed: number }> {
+  const db = getDb();
+  return db.transaction(async tx => {
+    const [lock] = await tx.execute<{ acquired: boolean }>(sql`select pg_try_advisory_xact_lock(hashtextextended(${deliveryKey}, 0)) as acquired`);
+    if (!lock.acquired) return { sent: 0, failed: 0 };
+    const [cooldown] = await tx.select({ key: settings.key }).from(settings).where(and(
+      eq(settings.key, deliveryKey), sql`(${settings.value} #>> '{}')::timestamptz > clock_timestamp()`,
+    ));
+    if (cooldown) return { sent: 0, failed: 0 };
+    return processDueEmails(limit);
+  });
 }
 
-export async function processEmailOutbox(limit = 20): Promise<{ sent: number; failed: number }> {
+async function processDueEmails(limit: number): Promise<{ sent: number; failed: number }> {
   const db = getDb();
   const now = new Date();
   const processingLeaseExpiredAt = new Date(now.getTime() - 15 * 60 * 1000);
+  const due = and(or(eq(emailOutbox.status, "PENDING"), eq(emailOutbox.status, "FAILED"), and(eq(emailOutbox.status, "PROCESSING"), lt(emailOutbox.updatedAt, processingLeaseExpiredAt))), lte(emailOutbox.nextAttemptAt, now));
   const rows = await db
     .select()
     .from(emailOutbox)
-    .where(and(or(eq(emailOutbox.status, "PENDING"), eq(emailOutbox.status, "FAILED"), and(eq(emailOutbox.status, "PROCESSING"), lt(emailOutbox.updatedAt, processingLeaseExpiredAt))), lte(emailOutbox.nextAttemptAt, now)))
-    .orderBy(asc(emailOutbox.nextAttemptAt))
+    .where(due)
+    .orderBy(sql`case
+      when ${emailOutbox.messageType} in ('EMAIL_VERIFICATION', 'PASSWORD_RESET') then 0
+      when ${emailOutbox.messageType} = 'EVENT_REMINDER' then 1
+      when ${emailOutbox.messageType} in ('CLASS_BUILDER_EMAIL', 'RESOURCE_SHARE', 'CLASS_FEEDBACK') then 3
+      else 2 end`, asc(emailOutbox.nextAttemptAt), asc(emailOutbox.createdAt), asc(emailOutbox.id))
     .limit(limit);
 
   let sent = 0;
@@ -256,31 +303,37 @@ export async function processEmailOutbox(limit = 20): Promise<{ sent: number; fa
   for (const row of rows) {
     const claimed = await db
       .update(emailOutbox)
-      .set({ status: "PROCESSING", attempts: row.attempts + 1, updatedAt: new Date() })
-      .where(and(eq(emailOutbox.id, row.id), or(eq(emailOutbox.status, "PENDING"), eq(emailOutbox.status, "FAILED"), and(eq(emailOutbox.status, "PROCESSING"), lt(emailOutbox.updatedAt, processingLeaseExpiredAt)))))
+      .set({ status: "PROCESSING", attempts: sql`${emailOutbox.attempts} + 1`, updatedAt: new Date() })
+      .where(and(eq(emailOutbox.id, row.id), due))
       .returning();
     if (!claimed.length) continue;
 
+    const [current] = claimed;
+    let attemptedDelivery = false;
     try {
-      // CLASS_EMAIL belongs to the retired free-form composer.
-      const [current] = claimed;
-      const delivered = current.messageType === "CLASS_BUILDER_EMAIL" ? await deliverClassBuilderEmail(current)
-        : current.messageType === "CLASS_FEEDBACK" ? await deliverFeedbackInvitation(current)
-        : current.messageType !== "CLASS_EMAIL" && await deliverQueuedEmail(current.payload as EmailMessage);
-      if (!delivered) {
+      const message = await prepareQueuedEmail(current);
+      if (!message) {
         await db.delete(emailOutbox).where(eq(emailOutbox.id, row.id));
         continue;
       }
-      await db.update(emailOutbox).set({ status: "SENT", sentAt: new Date(), updatedAt: new Date() }).where(eq(emailOutbox.id, row.id));
+      // Commit the cooldown before contacting the provider, independently of the
+      // advisory-lock transaction, so a worker crash cannot reset the clock.
+      const nextDelivery = sql`to_jsonb(clock_timestamp() + ${deliveryIntervalMs} * interval '1 millisecond')`;
+      await db.insert(settings).values({ key: deliveryKey, value: nextDelivery })
+        .onConflictDoUpdate({ target: settings.key, set: { value: nextDelivery, updatedAt: new Date() } });
+      attemptedDelivery = true;
+      await deliverRenderedEmail(message.email, message.rendered, message.attachments);
+      await db.update(emailOutbox).set({ status: "SENT", sentAt: new Date(), updatedAt: new Date(), lastError: null }).where(eq(emailOutbox.id, row.id));
       sent += 1;
     } catch (error) {
-      const nextAttempt = new Date(Date.now() + Math.min(60 * 60 * 1000, 2 ** Math.min(row.attempts, 10) * 1000));
+      const nextAttempt = new Date(Date.now() + Math.min(60 * 60 * 1000, 2 ** Math.min(current.attempts - 1, 10) * 1000));
       await db
         .update(emailOutbox)
         .set({ status: "FAILED", lastError: error instanceof Error ? error.message.slice(0, 500) : "Unknown email error", nextAttemptAt: nextAttempt, updatedAt: new Date() })
         .where(eq(emailOutbox.id, row.id));
       failed += 1;
     }
+    if (attemptedDelivery) break;
   }
   return { sent, failed };
 }

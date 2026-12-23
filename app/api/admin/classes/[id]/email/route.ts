@@ -8,8 +8,7 @@ import { unknownClassEmailToken } from "@/lib/class-email-tokens";
 import { fluidClassEmail } from "@/lib/class-email-width";
 import { requestAdmin } from "@/server/auth/admin-request";
 import { classEmailAttachments, classEmailBuilderRequest, classEmailParticipantValues, classEmailRecipients, classEmailValues } from "@/server/email/class-email-builder";
-import { renderClassBuilderEmail } from "@/server/email/render";
-import { deliverRenderedEmail } from "@/server/email/service";
+import { queueClassTestEmail } from "@/server/email/service";
 import { consumeRateLimit } from "@/server/security/rate-limit";
 
 const error = (message: string, status: number) => Response.json({ error: message }, { status });
@@ -48,14 +47,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (data.action === "test") {
     try {
-      const attachments = await classEmailAttachments(classId, data.attachmentIds);
+      await classEmailAttachments(classId, data.attachmentIds);
       const sample = classEmailParticipantValues({ id: "00000000-0000-4000-8000-000000000000", email: data.email, fullName: "Sample Participant" });
-      const rendered = renderClassBuilderEmail({ html, subject: `[Test] ${data.subject}` }, { ...values, ...sample });
-      await deliverRenderedEmail(data.email, rendered, attachments);
-      return Response.json({ success: true });
+      await queueClassTestEmail(data.email, { classId, html, subject: `[Test] ${data.subject}`, values: { ...values, ...sample }, attachmentIds: data.attachmentIds });
+      return Response.json({ success: true }, { status: 202 });
     } catch (cause) {
       console.error("Class test email failed", cause);
-      return error("The test email could not be sent. Check the selected PDFs and email provider.", 422);
+      return error("The test email could not be queued. Check the selected PDFs and try again.", 422);
     }
   }
 

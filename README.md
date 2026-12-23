@@ -100,7 +100,7 @@ Turnstile is validated server-side through Cloudflare Siteverify on registration
 
 ## Email delivery
 
-Critical booking/webhook handlers enqueue messages in `email_outbox` rather than waiting for a slow provider. A scheduler or worker should run:
+All application email, including admin test sends, is queued in `email_outbox`. The worker processes due messages in batches and makes at most one delivery attempt every five minutes across all email types and worker instances (12 per hour). Password resets and verification links are prioritised, followed by reminders and other transactional messages ahead of bulk sends. Large campaigns take hours to deliver. A scheduler or worker should run:
 
 ```bash
 pnpm email:process

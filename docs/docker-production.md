@@ -5,7 +5,7 @@ This repository includes a production Compose stack in [`compose.yaml`](../compo
 - `db`: PostgreSQL 16 with a named persistent volume.
 - `migrate`: a one-shot container that applies the checked-in Drizzle migrations.
 - `web`: the Next.js standalone production server.
-- `worker`: a small process that checks the email outbox every 30 seconds and sends through SMTP or Resend.
+- `worker`: a process that checks the email outbox every 30 seconds and attempts at most one SMTP or Resend delivery every five minutes, shared by all messages and workers.
 
 The web and worker containers wait for a healthy database and a successful migration. The database is not published to the host. The web container binds to `127.0.0.1:3000` by default so a reverse proxy can terminate HTTPS in front of it.
 

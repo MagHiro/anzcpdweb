@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const rawToken = await createAccountToken({ email: accountUser.email, purpose: "ACCOUNT_CLAIM" });
     const env = getServerEnv();
     await queueEmail({ type: "ACCOUNT_CLAIM", email: accountUser.email, name: accountUser.name, url: `${env.APP_URL}/account/claim?token=${encodeURIComponent(rawToken)}` }, `account-claim:${rawToken}`);
-    return NextResponse.json({ ok: true, message: "If previous guest bookings are available for this verified email, we’ve sent a secure claim link." });
+    return NextResponse.json({ ok: true, message: "If previous guest bookings are available for this verified email, a secure claim link is queued. Delivery may take a few minutes." });
   } catch {
     return NextResponse.json({ error: "We could not send the claim link. Your existing bookings remain unchanged; try again later." }, { status: 503 });
   }

@@ -57,7 +57,8 @@ describe.skipIf(!process.env.DATABASE_URL)("event reminder scheduling", () => {
     await db.update(bookings).set({ status: "CANCELLED" }).where(eq(bookings.id, booking.id));
     expect(await refreshEventReminder(message, now)).toBeNull();
     await db.update(bookings).set({ status: "CONFIRMED" }).where(eq(bookings.id, booking.id));
-    expect(await refreshEventReminder(message, new Date(now.getTime() + 3600000))).toBeNull();
+    expect(await refreshEventReminder(message, new Date(now.getTime() + 3600000))).not.toBeNull();
+    expect(await refreshEventReminder(message, new Date(activity.startAt.getTime() - 86400000))).toBeNull();
     await db.update(classes).set({ startAt: new Date(activity.startAt.getTime() + 86400000), endAt: new Date(activity.endAt.getTime() + 86400000) }).where(eq(classes.id, activity.id));
     expect(await refreshEventReminder(message, now)).toBeNull();
   });

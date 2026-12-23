@@ -29,7 +29,7 @@ function BaseAuthForm({ mode, siteKey, resetToken, redirectTo }: { mode: "login"
       if (!response.ok) { setState({ loading: false, error: payload.error ?? "The request could not be completed." }); return; }
       if (mode === "login") router.push(redirectTo ?? "/account");
       else if (mode === "register") setState({ loading: false, success: "Your account was created. Check your email to verify it before signing in." });
-      else if (mode === "forgot") setState({ loading: false, success: "If an account exists for that email, we’ve sent reset instructions." });
+      else if (mode === "forgot") setState({ loading: false, success: "If an account exists for that email, reset instructions are queued. Delivery may take a few minutes." });
       else { setState({ loading: false, success: "Password reset. You can now sign in." }); window.setTimeout(() => router.push("/sign-in"), 800); }
     } catch { setState({ loading: false, error: "We could not reach the service. Check your connection and try again." }); }
   }
