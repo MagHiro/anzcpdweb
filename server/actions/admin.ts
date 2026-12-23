@@ -13,6 +13,7 @@ import { getDb } from "@/lib/db";
 import { eq, inArray } from "drizzle-orm";
 import { categories } from "@/db/schema";
 import { deleteSourceReference } from "@/server/catalogue/service";
+import { enqueueManualFeedback } from "@/server/email/feedback";
 
 export type AdminActionState = { ok: boolean; message?: string; fieldErrors?: Record<string, string>; id?: string };
 
@@ -143,9 +144,13 @@ export async function saveClassAction(formData: FormData): Promise<AdminActionSt
       bookingClosesAt: parseLocalDateTime(raw.bookingClosesAt, timezone),
     });
     if (!parsed.success) return { ok: false, message: "Review the class fields.", fieldErrors: fieldErrors(parsed.error) };
-    const classRecord = await saveClass({ ...parsed.data, sourceIds, id: parsed.data.id || undefined, unlimitedCapacity: parsed.data.unlimitedCapacity === "true", professionalIdentifierRequired: parsed.data.professionalIdentifierRequired === "true", isUnlisted: parsed.data.isUnlisted === "true" });
+    const classRecord = await saveClass({
+      ...parsed.data, sourceIds, id: parsed.data.id || undefined, unlimitedCapacity: parsed.data.unlimitedCapacity === "true",
+      professionalIdentifierRequired: parsed.data.professionalIdentifierRequired === "true", isUnlisted: parsed.data.isUnlisted === "true",
+      automaticFeedbackEmail: parsed.data.automaticFeedbackEmail === undefined ? undefined : parsed.data.automaticFeedbackEmail === "true",
+    });
     if (sourceIds !== undefined) await writeAuditLog({ actorUserId: session.user.id, action: "CLASS_SOURCE_REFERENCES_UPDATED", entityType: "class", entityId: classRecord.id, metadata: { count: sourceIds.length } });
-    await writeAuditLog({ actorUserId: session.user.id, action: parsed.data.id ? "CLASS_UPDATED" : "CLASS_CREATED", entityType: "class", entityId: classRecord.id, metadata: { country: classRecord.country, title: classRecord.title } });
+    await writeAuditLog({ actorUserId: session.user.id, action: parsed.data.id ? "CLASS_UPDATED" : "CLASS_CREATED", entityType: "class", entityId: classRecord.id, metadata: { country: classRecord.country, title: classRecord.title, automaticFeedbackEmail: classRecord.automaticFeedbackEmail } });
     revalidatePath("/admin/classes");
     revalidatePath(`/admin/classes/${classRecord.id}`);
     revalidatePath("/classes", "layout");
@@ -153,6 +158,14 @@ export async function saveClassAction(formData: FormData): Promise<AdminActionSt
   } catch (error) {
     return { ok: false, message: safeErrorMessage(error, "Class could not be saved. Check the slug and category.") };
   }
+}
+
+export async function sendClassFeedbackAction(classId: string): Promise<AdminActionState> {
+  const session = await requireAdminSession();
+  if (!uuidSchema.safeParse(classId).success) return { ok: false, message: "Class ID is invalid." };
+  const queued = await enqueueManualFeedback(classId, session.user.id);
+  if (queued === null) return { ok: false, message: "Feedback invitations can only be sent for eligible classes that have ended." };
+  return { ok: true, message: queued ? `Queued ${queued} feedback invitation${queued === 1 ? "" : "s"}.` : "No new invitations to queue. Eligible participants may already have been invited or responded." };
 }
 
 async function classMutation(formData: FormData, operation: "publish" | "unpublish" | "duplicate" | "cancel" | "archive"): Promise<AdminActionState> {

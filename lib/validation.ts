@@ -142,6 +142,7 @@ export const classFormSchema = z.object({
   cpdActivityCategory: z.string().trim().max(120).optional().or(z.literal("")),
   professionalIdentifierRequired: z.enum(["true", "false"]),
   isUnlisted: z.enum(["true", "false"]).default("false"),
+  automaticFeedbackEmail: z.enum(["true", "false"]).optional(),
   mediaAltText: z.string().trim().max(240).optional().or(z.literal("")),
   seoTitle: z.string().trim().max(180).optional().or(z.literal("")),
   seoDescription: z.string().trim().max(320).optional().or(z.literal("")),

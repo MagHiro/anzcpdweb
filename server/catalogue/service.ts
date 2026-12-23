@@ -149,6 +149,7 @@ export async function saveClass(input: {
   cpdActivityCategory?: string;
   professionalIdentifierRequired: boolean;
   isUnlisted?: boolean;
+  automaticFeedbackEmail?: boolean;
   mediaAltText?: string;
   seoTitle?: string;
   seoDescription?: string;
@@ -200,6 +201,7 @@ export async function saveClass(input: {
     cpdActivityCategory: input.cpdActivityCategory || null,
     professionalIdentifierRequired: input.professionalIdentifierRequired,
     isUnlisted: input.isUnlisted ?? false,
+    automaticFeedbackEmail: input.automaticFeedbackEmail,
     mediaAltText: input.mediaAltText || null,
     seoTitle: input.seoTitle || null,
     seoDescription: input.seoDescription || null,
@@ -253,6 +255,7 @@ export async function duplicateClass(id: string) {
     cpdUnitAmount: source.cpdUnitAmount,
     cpdActivityCategory: source.cpdActivityCategory,
     professionalIdentifierRequired: source.professionalIdentifierRequired,
+    automaticFeedbackEmail: source.automaticFeedbackEmail,
     isUnlisted: source.isUnlisted,
     mediaAltText: source.mediaAltText,
     seoTitle: source.seoTitle,

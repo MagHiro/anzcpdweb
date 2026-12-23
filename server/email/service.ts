@@ -14,6 +14,7 @@ import { renderReceiptPdf } from "@/server/payments/receipt-pdf";
 import { renderClassBuilderEmail, renderMessage } from "./render";
 import { refreshEventReminder, type EventReminderMessage } from "./reminders";
 import { formatEventSchedule, type EventSchedule } from "./event-schedule";
+import { refreshFeedbackInvitation, type FeedbackInvitation } from "./feedback";
 
 let smtpTransporter: Transporter | undefined;
 
@@ -232,6 +233,13 @@ async function deliverQueuedEmail(message: EmailMessage) {
   return true;
 }
 
+async function deliverFeedbackInvitation(row: typeof emailOutbox.$inferSelect) {
+  const message = await refreshFeedbackInvitation(row.payload as FeedbackInvitation, row.recipientEmail);
+  if (!message) return false;
+  await deliverRenderedEmail(message.email, await renderMessage(message), []);
+  return true;
+}
+
 export async function processEmailOutbox(limit = 20): Promise<{ sent: number; failed: number }> {
   const db = getDb();
   const now = new Date();
@@ -250,13 +258,15 @@ export async function processEmailOutbox(limit = 20): Promise<{ sent: number; fa
       .update(emailOutbox)
       .set({ status: "PROCESSING", attempts: row.attempts + 1, updatedAt: new Date() })
       .where(and(eq(emailOutbox.id, row.id), or(eq(emailOutbox.status, "PENDING"), eq(emailOutbox.status, "FAILED"), and(eq(emailOutbox.status, "PROCESSING"), lt(emailOutbox.updatedAt, processingLeaseExpiredAt)))))
-      .returning({ id: emailOutbox.id });
+      .returning();
     if (!claimed.length) continue;
 
     try {
       // CLASS_EMAIL belongs to the retired free-form composer.
-      const delivered = row.messageType === "CLASS_BUILDER_EMAIL" ? await deliverClassBuilderEmail(row)
-        : row.messageType !== "CLASS_EMAIL" && await deliverQueuedEmail(row.payload as EmailMessage);
+      const [current] = claimed;
+      const delivered = current.messageType === "CLASS_BUILDER_EMAIL" ? await deliverClassBuilderEmail(current)
+        : current.messageType === "CLASS_FEEDBACK" ? await deliverFeedbackInvitation(current)
+        : current.messageType !== "CLASS_EMAIL" && await deliverQueuedEmail(current.payload as EmailMessage);
       if (!delivered) {
         await db.delete(emailOutbox).where(eq(emailOutbox.id, row.id));
         continue;
