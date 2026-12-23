@@ -18,7 +18,8 @@ import { refreshFeedbackInvitation, type FeedbackInvitation } from "./feedback";
 
 let smtpTransporter: Transporter | undefined;
 const deliveryKey = "email_outbox_next_delivery";
-const deliveryIntervalMs = 5 * 60 * 1000;
+const deliveryIntervalMs = 2 * 60 * 1000;
+const minimumLinkValidityMs = 5 * 60 * 1000;
 export const emailVerificationLifetimeSeconds = 60 * 60;
 export const passwordResetLifetimeSeconds = 30 * 60;
 
@@ -235,7 +236,7 @@ async function prepareQueuedEmail(row: typeof emailOutbox.$inferSelect) {
   if (row.messageType === "CLASS_EMAIL") return null;
   const linkLifetime = row.messageType === "PASSWORD_RESET" ? passwordResetLifetimeSeconds
     : row.messageType === "EMAIL_VERIFICATION" ? emailVerificationLifetimeSeconds : null;
-  if (linkLifetime && row.createdAt.getTime() + linkLifetime * 1000 <= Date.now() + deliveryIntervalMs) return null;
+  if (linkLifetime && row.createdAt.getTime() + linkLifetime * 1000 <= Date.now() + minimumLinkValidityMs) return null;
 
   let message = row.payload as EmailMessage;
   const db = getDb();
