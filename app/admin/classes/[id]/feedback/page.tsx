@@ -4,9 +4,8 @@ import { desc, eq } from "drizzle-orm";
 import { AdminClassNav } from "@/components/admin-class-nav";
 import { AdminFeedbackSend } from "@/components/admin-feedback-send";
 import { AdminPageHeading } from "@/components/admin-page-heading";
-import { AdminTestimonialControl } from "@/components/admin-testimonial-control";
 import { bookings, classFeedbackResponses, classes } from "@/db/schema";
-import { feedbackComments, feedbackRatings, getTestimonialContent } from "@/lib/class-feedback";
+import { feedbackComments, feedbackRatings } from "@/lib/class-feedback";
 import { getDb } from "@/lib/db";
 import { formatDateTime } from "@/lib/utils";
 import { uuidSchema } from "@/lib/validation";
@@ -36,7 +35,7 @@ export default async function AdminClassFeedbackPage({ params }: { params: Promi
     </section>
     <section className="mt-8 space-y-4" aria-labelledby="feedback-responses">
       <h2 id="feedback-responses" className="display text-2xl text-[var(--forest)]">Responses ({responses.length})</h2>
-      <p className="text-sm text-[var(--muted)]">Open a response to publish it as a homepage testimonial. Only responses with an answer to “Any other comments?” can be published.</p>
+      <p className="text-sm text-[var(--muted)]">Choose homepage testimonials across all classes in <Link href="/admin/testimonials" className="ink-link">Operations → Testimonials</Link>.</p>
       {!responses.length && <p className="text-sm text-[var(--muted)]">No feedback has been submitted for this class yet.</p>}
       {responses.map(({ response, name }) => <details key={response.email} className="rounded-xl border border-[var(--line)] bg-white p-5">
         <summary className="focus-ring cursor-pointer [overflow-wrap:anywhere]">
@@ -50,9 +49,6 @@ export default async function AdminClassFeedbackPage({ params }: { params: Promi
             <dd className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{response.answers[question.name] || "Not answered"}</dd>
           </div>)}
         </dl>
-        {(response.testimonialPublishedAt || getTestimonialContent(response.answers)) && <div className="mt-5 border-t border-[var(--line)] pt-4">
-          <AdminTestimonialControl classId={id} bookingId={response.bookingId} published={Boolean(response.testimonialPublishedAt)} />
-        </div>}
       </details>)}
     </section>
   </div>;

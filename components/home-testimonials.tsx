@@ -48,7 +48,7 @@ export function HomeTestimonials({ testimonials }: { testimonials: Testimonials 
           <div>
             <p className={styles.eyebrow}>Class feedback</p>
             <h2 id="home-testimonials-title">What participants say</h2>
-            <p className={styles.intro}>What attendees took away from our CPD classes.</p>
+            <p className={styles.intro}>What attendees valued most in our CPD classes</p>
           </div>
           <div className={styles.controls} hidden={!navigation.previous && !navigation.next}>
             <Button type="button" variant="secondary" size="sm" className={styles.control} aria-label="Previous testimonial" aria-controls="home-testimonial-cards" aria-disabled={!navigation.previous} onClick={() => move(-1)}><ArrowRight size={18} className={styles.previous} /></Button>

@@ -26,6 +26,7 @@ export async function setTestimonialPublicationAction(classId: string, bookingId
   if (!await setTestimonialPublication(classId, bookingId, publish, session.user.id)) {
     return { ok: false, message: "This response is unavailable or does not have a comment to publish." };
   }
+  revalidatePath("/admin/testimonials");
   revalidatePath(`/admin/classes/${classId}/feedback`);
   revalidatePath("/");
   return { ok: true, message: publish ? "Testimonial published on the homepage." : "Testimonial removed from the homepage." };

@@ -4,20 +4,37 @@ import { getTestimonialContent } from "@/lib/class-feedback";
 import { getDb } from "@/lib/db";
 import { writeAuditLog } from "@/server/audit";
 
-export async function getPublishedTestimonials() {
-  const rows = await getDb().select({
+function testimonialResponses() {
+  return getDb().select({
+    classId: classFeedbackResponses.classId,
+    bookingId: classFeedbackResponses.bookingId,
     answers: classFeedbackResponses.answers,
+    publishedAt: classFeedbackResponses.testimonialPublishedAt,
     participantName: bookings.fullName,
     className: classes.title,
   }).from(classFeedbackResponses)
     .innerJoin(bookings, eq(bookings.id, classFeedbackResponses.bookingId))
-    .innerJoin(classes, eq(classes.id, classFeedbackResponses.classId))
+    .innerJoin(classes, eq(classes.id, classFeedbackResponses.classId));
+}
+
+export async function getPublishedTestimonials() {
+  const rows = await testimonialResponses()
     .where(isNotNull(classFeedbackResponses.testimonialPublishedAt))
     .orderBy(desc(classFeedbackResponses.testimonialPublishedAt), desc(classFeedbackResponses.bookingId));
 
   return rows.flatMap(({ answers, participantName, className }) => {
     const content = getTestimonialContent(answers);
     return content ? [{ ...content, participantName, className }] : [];
+  });
+}
+
+export async function getAdminTestimonials() {
+  const rows = await testimonialResponses()
+    .orderBy(desc(classFeedbackResponses.submittedAt), desc(classFeedbackResponses.bookingId));
+
+  return rows.flatMap(({ answers, ...attribution }) => {
+    const content = getTestimonialContent(answers);
+    return content || attribution.publishedAt ? [{ ...attribution, content }] : [];
   });
 }
 

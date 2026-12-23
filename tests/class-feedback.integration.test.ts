@@ -7,7 +7,7 @@ import { getDb } from "@/lib/db";
 import { enqueueAutomaticFeedback, enqueueManualFeedback, refreshFeedbackInvitation } from "@/server/email/feedback";
 import { renderMessage } from "@/server/email/render";
 import { getParticipantFeedback, submitClassFeedback } from "@/server/feedback/service";
-import { getPublishedTestimonials, setTestimonialPublication } from "@/server/feedback/testimonials";
+import { getAdminTestimonials, getPublishedTestimonials, setTestimonialPublication } from "@/server/feedback/testimonials";
 
 describe.skipIf(!process.env.DATABASE_URL)("class feedback", () => {
   const classIds: string[] = [];
@@ -141,13 +141,16 @@ describe.skipIf(!process.env.DATABASE_URL)("class feedback", () => {
     const bookingId = responses.find(response => response.email === email)!.bookingId;
     const blankBookingId = responses.find(response => response.email === blankEmail)!.bookingId;
     const publicQuotes = async () => (await getPublishedTestimonials()).filter(quote => quote.className === activity.title);
+    const adminQuotes = async () => (await getAdminTestimonials()).filter(quote => quote.classId === activity.id);
 
     expect(await publicQuotes()).toEqual([]);
+    expect(await adminQuotes()).toMatchObject([{ bookingId, publishedAt: null, content: { stars: 4, quote: "A practical workshop." } }]);
     expect(await setTestimonialPublication(activity.id, blankBookingId, true, adminId)).toBe(false);
     expect(await setTestimonialPublication(activity.id, bookingId, true, adminId)).toBe(true);
     expect(await publicQuotes()).toEqual([{
       stars: 4, quote: "A practical workshop.", participantName: "Alex Participant", className: activity.title,
     }]);
+    expect(await adminQuotes()).toMatchObject([{ bookingId, publishedAt: expect.any(Date) }]);
     expect(await setTestimonialPublication(activity.id, bookingId, false, adminId)).toBe(true);
     expect(await publicQuotes()).toEqual([]);
     expect(await getParticipantFeedback(activity.id, participantId)).toMatchObject({ submitted: true });
