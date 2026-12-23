@@ -127,6 +127,13 @@
       "when": 1797985919011,
       "tag": "0017_class_feedback",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797987058610,
+      "tag": "0018_class_testimonials",
+      "breakpoints": true
     }
   ]
 }

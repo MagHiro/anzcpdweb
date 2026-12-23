@@ -1,0 +1,95 @@
+.section {
+  padding-block: clamp(48px, 7vw, 100px);
+  background: #e9f1eb;
+  color: var(--forest);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.15fr);
+  gap: clamp(24px, 5vw, 76px);
+  align-items: start;
+}
+
+.heading { padding-top: clamp(0px, 2vw, 24px); }
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+
+.eyebrow::before { content: ""; width: 24px; height: 2px; background: currentColor; }
+
+.section .heading h2 {
+  max-width: 12ch;
+  font-size: clamp(2rem, 4vw, 3.6rem);
+  font-weight: 500;
+  line-height: 1.06;
+  letter-spacing: -.045em;
+}
+
+.controls { display: flex; align-items: center; gap: 8px; margin-top: 24px; }
+.counter { margin-right: 8px; font-size: .8rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #799888;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.controls button:hover { background: var(--forest); color: white; }
+.previous { transform: rotate(180deg); }
+
+.paper {
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid var(--forest);
+  background: #fffdf6;
+  padding: clamp(24px, 5vw, 60px);
+}
+
+.quoteMark {
+  position: absolute;
+  right: clamp(16px, 3vw, 40px);
+  top: -14px;
+  color: #e1ebe2;
+  font: 180px/1 Georgia, serif;
+  pointer-events: none;
+}
+
+.figure { position: relative; overflow-wrap: anywhere; }
+.stars { display: flex; gap: .24em; color: #785019; font-size: 1.15rem; }
+
+.figure blockquote {
+  margin-block: 18px 26px;
+  color: #234235;
+  font: normal clamp(1.25rem, 2.4vw, 2rem)/1.42 Georgia, serif;
+  white-space: pre-wrap;
+}
+
+.figure figcaption {
+  display: grid;
+  gap: 4px;
+  border-inline-start: 2px solid #87a191;
+  padding-inline-start: 14px;
+  font-size: .875rem;
+  line-height: 1.45;
+}
+
+.figure figcaption span { color: var(--muted); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 700px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .quoteMark { font-size: 140px; }
+}

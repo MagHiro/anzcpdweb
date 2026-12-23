@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { HomeTestimonials } from "@/components/home-testimonials";
 import { ArrowRight, ArrowUpRight } from "@/components/icon";
 import { ClassCard, Container, EmptyState, LinkButton, Section } from "@/components/ui";
 import { getCategories, getPublishedClasses } from "@/server/catalogue/queries";
+import { getPublishedTestimonials } from "@/server/feedback/testimonials";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +11,12 @@ export default async function HomePage() {
   let classes: Awaited<ReturnType<typeof getPublishedClasses>> = [];
   let categories: Awaited<ReturnType<typeof getCategories>> = [];
   let unavailable = false;
-  try { [classes, categories] = await Promise.all([getPublishedClasses({ time: "upcoming", pageSize: 4 }), getCategories()]); } catch { unavailable = true; }
+  const [catalogue, testimonials] = await Promise.all([
+    Promise.all([getPublishedClasses({ time: "upcoming", pageSize: 4 }), getCategories()]).catch(() => null),
+    getPublishedTestimonials().catch(() => []),
+  ]);
+  if (catalogue) [classes, categories] = catalogue;
+  else unavailable = true;
   const topics = categories.slice(0, 6);
   const jurisdictions = [{ code: "AU", name: "Australia" }, { code: "NZ", name: "New Zealand" }] as const;
   return <>
@@ -72,6 +79,7 @@ export default async function HomePage() {
         </div>
       </div>
     </Container></Section>
+    {testimonials.length > 0 && <HomeTestimonials testimonials={testimonials} />}
     <Section aria-labelledby="home-account-title"><Container>
       <div className="home-account-panel">
         <div>

@@ -394,7 +394,11 @@ export const classFeedbackResponses = pgTable("class_feedback_responses", {
   bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "restrict" }),
   answers: jsonb("answers").$type<import("@/lib/class-feedback").ClassFeedbackAnswers>().notNull(),
   submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
-}, table => [primaryKey({ columns: [table.classId, table.email] })]);
+  testimonialPublishedAt: timestamp("testimonial_published_at", { withTimezone: true }),
+}, table => [
+  primaryKey({ columns: [table.classId, table.email] }),
+  index("class_feedback_testimonials_idx").on(table.testimonialPublishedAt.desc()).where(sql`${table.testimonialPublishedAt} IS NOT NULL`),
+]);
 
 export const payments = pgTable(
   "payments",

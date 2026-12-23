@@ -7,6 +7,7 @@ import { getDb } from "@/lib/db";
 import { enqueueAutomaticFeedback, enqueueManualFeedback, refreshFeedbackInvitation } from "@/server/email/feedback";
 import { renderMessage } from "@/server/email/render";
 import { getParticipantFeedback, submitClassFeedback } from "@/server/feedback/service";
+import { getPublishedTestimonials, setTestimonialPublication } from "@/server/feedback/testimonials";
 
 describe.skipIf(!process.env.DATABASE_URL)("class feedback", () => {
   const classIds: string[] = [];
@@ -31,6 +32,7 @@ describe.skipIf(!process.env.DATABASE_URL)("class feedback", () => {
     for (const id of classIds) await db.delete(emailOutbox).where(like(emailOutbox.dedupeKey, `class-feedback:${id}:%`));
     if (classIds.length) {
       await db.delete(auditLogs).where(and(eq(auditLogs.action, "CLASS_FEEDBACK_QUEUED"), inArray(auditLogs.entityId, classIds)));
+      await db.delete(auditLogs).where(and(eq(auditLogs.actorUserId, adminId), inArray(auditLogs.action, ["TESTIMONIAL_PUBLISHED", "TESTIMONIAL_UNPUBLISHED"])));
       await db.delete(classFeedbackResponses).where(inArray(classFeedbackResponses.classId, classIds));
       await db.delete(bookings).where(inArray(bookings.classId, classIds));
       await db.delete(classes).where(inArray(classes.id, classIds));
@@ -120,5 +122,34 @@ describe.skipIf(!process.env.DATABASE_URL)("class feedback", () => {
     const [response] = await db.select().from(classFeedbackResponses).where(eq(classFeedbackResponses.classId, activity.id));
     expect(response).toMatchObject({ email, answers: { likedMost: "Clear examples.", length: "" } });
     expect(await enqueueManualFeedback(activity.id, adminId)).toBe(0);
+  });
+
+  it("publishes only the selected comment and rating with attribution, and removes it on request", async () => {
+    const activity = await createClass(new Date(Date.now() - hour), { title: `Testimonial workshop ${randomUUID()}` });
+    const email = `${randomUUID()}@example.com`;
+    const blankEmail = `${randomUUID()}@example.com`;
+    await book(activity, email);
+    await book(activity, blankEmail);
+    const answers = classFeedbackSchema.parse({
+      satisfaction: "Satisfied", usefulness: "Very useful", presenter: "Excellent", attendAgain: "Yes",
+      likedMost: "Private answer", otherComments: "  A practical workshop.  ",
+    });
+    const participantId = await account(email, true);
+    await submitClassFeedback(activity.id, participantId, answers);
+    await submitClassFeedback(activity.id, await account(blankEmail, true), { ...answers, otherComments: " \t\n " });
+    const responses = await db.select().from(classFeedbackResponses).where(eq(classFeedbackResponses.classId, activity.id));
+    const bookingId = responses.find(response => response.email === email)!.bookingId;
+    const blankBookingId = responses.find(response => response.email === blankEmail)!.bookingId;
+    const publicQuotes = async () => (await getPublishedTestimonials()).filter(quote => quote.className === activity.title);
+
+    expect(await publicQuotes()).toEqual([]);
+    expect(await setTestimonialPublication(activity.id, blankBookingId, true, adminId)).toBe(false);
+    expect(await setTestimonialPublication(activity.id, bookingId, true, adminId)).toBe(true);
+    expect(await publicQuotes()).toEqual([{
+      stars: 4, quote: "A practical workshop.", participantName: "Alex Participant", className: activity.title,
+    }]);
+    expect(await setTestimonialPublication(activity.id, bookingId, false, adminId)).toBe(true);
+    expect(await publicQuotes()).toEqual([]);
+    expect(await getParticipantFeedback(activity.id, participantId)).toMatchObject({ submitted: true });
   });
 });

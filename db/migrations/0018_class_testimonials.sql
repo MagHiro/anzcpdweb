@@ -1,0 +1,2 @@
+ALTER TABLE "class_feedback_responses" ADD COLUMN "testimonial_published_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "class_feedback_testimonials_idx" ON "class_feedback_responses" USING btree ("testimonial_published_at" DESC NULLS LAST) WHERE "class_feedback_responses"."testimonial_published_at" IS NOT NULL;

@@ -29,6 +29,12 @@ export const classFeedbackSchema = z.object({
 
 export type ClassFeedbackAnswers = z.infer<typeof classFeedbackSchema>;
 
+export function getTestimonialContent(answers: ClassFeedbackAnswers) {
+  const quote = answers.otherComments?.trim();
+  const satisfactionIndex = feedbackRatings[0].options.indexOf(answers.satisfaction);
+  return quote && satisfactionIndex >= 0 ? { quote, stars: 5 - satisfactionIndex } : null;
+}
+
 export function classFeedbackPath(classId: string) {
   return `/feedback/${classId}`;
 }
