@@ -1,12 +1,29 @@
 .section { background: var(--color-canvas); }
 
+.panel {
+  padding: clamp(16px, 3.4vw, 40px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-surface);
+  background: var(--color-inset);
+}
+
 .header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 12px 24px;
   margin-bottom: 24px;
+}
+
+.eyebrow {
+  margin-bottom: 6px;
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 
 .section .header h2 {
@@ -14,6 +31,13 @@
   font-size: 36px;
   font-weight: 600;
   line-height: 44px;
+}
+
+.intro {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 24px;
 }
 
 .controls { display: flex; flex: none; gap: 8px; margin-inline-start: auto; }
@@ -45,16 +69,22 @@
   scroll-snap-align: start;
 }
 
-.stars {
+.rating {
   display: flex;
-  gap: 4px;
-  color: var(--fern);
-  font-size: 18px;
-  line-height: 24px;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--color-inset);
+  color: var(--color-accent);
 }
 
+.stars { font-size: 15px; line-height: 20px; letter-spacing: .1em; }
+.score { font-size: 12px; line-height: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
 .card blockquote {
-  margin-block: 12px 24px;
+  margin-block: 16px 24px;
   color: var(--muted);
   font-size: 15px;
   line-height: 24px;
@@ -63,7 +93,9 @@
 
 .card figcaption {
   display: grid;
-  gap: 2px;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
   margin-top: auto;
   padding-top: 16px;
   border-top: 1px solid var(--color-border);
@@ -72,6 +104,20 @@
   line-height: 20px;
 }
 
+.initials {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-inset);
+  color: var(--forest);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.attribution { display: grid; gap: 2px; }
 .card figcaption strong { color: var(--forest); font-size: 14px; font-weight: 600; }
 
 @media (max-width: 1199px) {
@@ -82,8 +128,9 @@
 }
 
 @media (max-width: 767px) {
+  .panel { border-radius: 24px; }
   .section .header h2 { font-size: 26px; line-height: 34px; }
   .header { margin-bottom: 16px; }
   .viewport { --card-gap: 16px; grid-auto-columns: 100%; }
-  .card { padding: 16px; }
+  .card { padding: 16px; border-radius: 24px; }
 }

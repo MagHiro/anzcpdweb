@@ -43,24 +43,37 @@ export function HomeTestimonials({ testimonials }: { testimonials: Testimonials 
 
   return <Section className={styles.section} aria-labelledby="home-testimonials-title">
     <Container>
-      <div className={styles.header}>
-        <h2 id="home-testimonials-title">What participants say</h2>
-        <div className={styles.controls} hidden={!navigation.previous && !navigation.next}>
-          <Button type="button" variant="secondary" size="sm" className={styles.control} aria-label="Previous testimonial" aria-controls="home-testimonial-cards" aria-disabled={!navigation.previous} onClick={() => move(-1)}><ArrowRight size={18} className={styles.previous} /></Button>
-          <Button type="button" variant="secondary" size="sm" className={styles.control} aria-label="Next testimonial" aria-controls="home-testimonial-cards" aria-disabled={!navigation.next} onClick={() => move(1)}><ArrowRight size={18} /></Button>
-        </div>
-      </div>
-      <div id="home-testimonial-cards" ref={viewportRef} className={styles.viewport} data-motion>
-        {testimonials.map((testimonial, index) => <figure key={index} className={styles.card}>
-          <div className={styles.stars} role="img" aria-label={`${testimonial.stars} out of 5 stars`}>
-            {Array.from({ length: 5 }, (_, star) => <span aria-hidden="true" key={star}>{star < testimonial.stars ? "★" : "☆"}</span>)}
+      <div className={styles.panel}>
+        <div className={styles.header}>
+          <div>
+            <p className={styles.eyebrow}>Class feedback</p>
+            <h2 id="home-testimonials-title">What participants say</h2>
+            <p className={styles.intro}>What attendees took away from our CPD classes.</p>
           </div>
-          <blockquote>{testimonial.quote}</blockquote>
-          <figcaption>
-            <strong>{testimonial.participantName}</strong>
-            <span>{testimonial.className}</span>
-          </figcaption>
-        </figure>)}
+          <div className={styles.controls} hidden={!navigation.previous && !navigation.next}>
+            <Button type="button" variant="secondary" size="sm" className={styles.control} aria-label="Previous testimonial" aria-controls="home-testimonial-cards" aria-disabled={!navigation.previous} onClick={() => move(-1)}><ArrowRight size={18} className={styles.previous} /></Button>
+            <Button type="button" variant="secondary" size="sm" className={styles.control} aria-label="Next testimonial" aria-controls="home-testimonial-cards" aria-disabled={!navigation.next} onClick={() => move(1)}><ArrowRight size={18} /></Button>
+          </div>
+        </div>
+        <div id="home-testimonial-cards" ref={viewportRef} className={styles.viewport} data-motion>
+          {testimonials.map((testimonial, index) => {
+            const initials = testimonial.participantName.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("");
+            return <figure key={index} className={styles.card}>
+              <div className={styles.rating} role="img" aria-label={`${testimonial.stars} out of 5 stars`}>
+                <span className={styles.stars} aria-hidden="true">{"★".repeat(testimonial.stars)}{"☆".repeat(5 - testimonial.stars)}</span>
+                <span className={styles.score} aria-hidden="true">{testimonial.stars}/5</span>
+              </div>
+              <blockquote>{testimonial.quote}</blockquote>
+              <figcaption>
+                <span className={styles.initials} aria-hidden="true">{initials}</span>
+                <div className={styles.attribution}>
+                  <strong>{testimonial.participantName}</strong>
+                  <span>{testimonial.className}</span>
+                </div>
+              </figcaption>
+            </figure>;
+          })}
+        </div>
       </div>
     </Container>
   </Section>;
