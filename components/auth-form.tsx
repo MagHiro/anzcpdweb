@@ -33,7 +33,25 @@ function BaseAuthForm({ mode, siteKey, resetToken, redirectTo }: { mode: "login"
       else { setState({ loading: false, success: "Password reset. You can now sign in." }); window.setTimeout(() => router.push("/sign-in"), 800); }
     } catch { setState({ loading: false, error: "We could not reach the service. Check your connection and try again." }); }
   }
-  return <form onSubmit={submit} className="space-y-5">{resetToken ? <input type="hidden" name="token" value={resetToken} /> : null}<FormNotice tone="error">{state.error}</FormNotice><FormNotice tone="success">{state.success}</FormNotice>{mode === "register" ? <Field label="Full name" required><TextInput name="name" autoComplete="name" required /></Field> : null}{mode !== "reset" ? <Field label="Email address" required><TextInput name="email" type="email" autoComplete="email" required /></Field> : null}{mode !== "forgot" ? <Field label="Password" hint={mode === "register" || mode === "reset" ? "Use at least 12 characters." : undefined} required><PasswordInput name={mode === "reset" ? "password" : "password"} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? undefined : 12} required /></Field> : null}{mode === "register" || mode === "reset" ? <Field label="Confirm password" required><PasswordInput name="confirmPassword" type="password" autoComplete="new-password" minLength={12} required /></Field> : null}{mode !== "reset" ? <Turnstile siteKey={siteKey} onToken={setToken} /> : null}<button disabled={state.loading} className="focus-ring min-h-12 w-full rounded-lg bg-[var(--forest)] px-5 text-sm font-bold text-white transition hover:bg-[var(--fern)] disabled:opacity-60">{state.loading ? "Working…" : mode === "login" ? "Sign in" : mode === "register" ? "Create account" : mode === "forgot" ? "Send reset instructions" : "Reset password"}</button><div className="flex flex-wrap justify-between gap-3 text-sm text-[var(--muted)]">{mode === "login" ? <><Link href="/forgot-password" className="font-bold text-[var(--forest)] underline underline-offset-4">Forgot password?</Link><Link href="/register" className="font-bold text-[var(--forest)] underline underline-offset-4">Create an account</Link></> : mode === "register" ? <Link href="/sign-in" className="font-bold text-[var(--forest)] underline underline-offset-4">Already have an account?</Link> : mode === "forgot" ? <Link href="/sign-in" className="font-bold text-[var(--forest)] underline underline-offset-4">Back to sign in</Link> : null}</div></form>;
+  const signInUrl = redirectTo && redirectTo !== "/account" ? `/sign-in?next=${encodeURIComponent(redirectTo)}` : "/sign-in";
+  return <form onSubmit={submit} className="space-y-5">
+    {resetToken && <input type="hidden" name="token" value={resetToken} />}
+    <FormNotice tone="error">{state.error}</FormNotice>
+    <FormNotice tone="success">{state.success}</FormNotice>
+    {mode === "register" && <Field label="Full name" required><TextInput name="name" autoComplete="name" required /></Field>}
+    {mode !== "reset" && <Field label="Email address" required><TextInput name="email" type="email" autoComplete="email" required /></Field>}
+    {mode !== "forgot" && <Field label="Password" hint={mode === "login" ? undefined : "Use at least 12 characters."} required>
+      <PasswordInput name="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={mode === "login" ? undefined : 12} required />
+    </Field>}
+    {(mode === "register" || mode === "reset") && <Field label="Confirm password" required><PasswordInput name="confirmPassword" type="password" autoComplete="new-password" minLength={12} required /></Field>}
+    {mode !== "reset" && <Turnstile siteKey={siteKey} onToken={setToken} />}
+    <button disabled={state.loading} className="focus-ring min-h-12 w-full rounded-lg bg-[var(--forest)] px-5 text-sm font-bold text-white transition hover:bg-[var(--fern)] disabled:opacity-60">{state.loading ? "Working…" : mode === "login" ? "Sign in" : mode === "register" ? "Create account" : mode === "forgot" ? "Send reset instructions" : "Reset password"}</button>
+    <div className="flex flex-wrap justify-between gap-3 text-sm text-[var(--muted)]">
+      {mode === "login" && <><Link href="/forgot-password" className="font-bold text-[var(--forest)] underline underline-offset-4">Forgot password?</Link><Link href="/register" className="font-bold text-[var(--forest)] underline underline-offset-4">Create an account</Link></>}
+      {mode === "register" && <Link href={signInUrl} className="font-bold text-[var(--forest)] underline underline-offset-4">{state.success ? "Sign in after verifying your email" : "Already have an account?"}</Link>}
+      {mode === "forgot" && <Link href="/sign-in" className="font-bold text-[var(--forest)] underline underline-offset-4">Back to sign in</Link>}
+    </div>
+  </form>;
 }
 
 export function SignOutButton() {

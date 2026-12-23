@@ -239,6 +239,7 @@ export const classes = pgTable(
     cpdActivityCategory: text("cpd_activity_category"),
     professionalIdentifierRequired: boolean("professional_identifier_required").notNull().default(false),
     isUnlisted: boolean("is_unlisted").notNull().default(false),
+    automaticFeedbackEmail: boolean("automatic_feedback_email").notNull().default(true),
     status: classStatusEnum("status").notNull().default("DRAFT"),
     mediaAltText: text("media_alt_text"),
     seoTitle: text("seo_title"),
@@ -386,6 +387,14 @@ export const bookings = pgTable(
     check("bookings_discount_valid", sql`(${table.discountMinorUnits} = 0 AND ${table.promoCodeId} IS NULL AND ${table.promoCodeSnapshot} IS NULL) OR (${table.discountMinorUnits} > 0 AND ${table.promoCodeId} IS NOT NULL AND ${table.promoCodeSnapshot} IS NOT NULL)`),
   ],
 );
+
+export const classFeedbackResponses = pgTable("class_feedback_responses", {
+  classId: uuid("class_id").notNull().references(() => classes.id, { onDelete: "cascade" }),
+  email: text("email").notNull(),
+  bookingId: uuid("booking_id").notNull().references(() => bookings.id, { onDelete: "restrict" }),
+  answers: jsonb("answers").$type<import("@/lib/class-feedback").ClassFeedbackAnswers>().notNull(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+}, table => [primaryKey({ columns: [table.classId, table.email] })]);
 
 export const payments = pgTable(
   "payments",

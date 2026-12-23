@@ -37,7 +37,7 @@ export async function proxy(request: NextRequest) {
   response.headers.set("Content-Security-Policy", csp);
   response.headers.set("X-Content-Type-Options", "nosniff");
   response.headers.set("Referrer-Policy", "no-referrer");
-  if (/^\/(api|admin|account|booking)(\/|$)/.test(request.nextUrl.pathname) || ["/sign-in", "/reset-password", "/verify-email"].includes(request.nextUrl.pathname)) response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  if (/^\/(api|admin|account|booking|feedback)(\/|$)/.test(request.nextUrl.pathname) || ["/sign-in", "/reset-password", "/verify-email"].includes(request.nextUrl.pathname)) response.headers.set("Cache-Control", "private, no-store, max-age=0");
   response.headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   response.headers.set("X-Frame-Options", "DENY");
   if (isProduction) response.headers.set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload");

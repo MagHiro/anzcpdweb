@@ -89,7 +89,7 @@ export function LoginForm({ siteKey, redirectTo }: { siteKey?: string; redirectT
       </div>
       <Turnstile key={securityCheckAttempt} siteKey={siteKey} onToken={setToken} />
       <Button type="submit" disabled={loading || resending} className="w-full justify-between">{loading ? "Signing in…" : "Sign in"}{!loading && <ArrowRight />}</Button>
-      <div className="signin-register"><Link href="/register" className="focus-ring">Create an account</Link></div>
+      <div className="signin-register"><Link href={redirectTo && redirectTo !== "/account" ? `/register?next=${encodeURIComponent(redirectTo)}` : "/register"} className="focus-ring">Create an account</Link></div>
     </>}
   </form>;
 }
