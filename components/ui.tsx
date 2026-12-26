@@ -33,15 +33,15 @@ export function AuthFrame({ eyebrow, title, description, children }: { eyebrow: 
 }
 
 export function Button({ className, variant = "primary", size = "md", ...props }: ComponentProps<"button"> & { variant?: ButtonVariant; size?: ButtonSize }) {
-  return <button className={cn("focus-ring inline-flex items-center justify-center rounded-2xl text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-50", size === "sm" && "min-h-10 px-4 text-xs", size === "md" && "min-h-12 px-6", size === "lg" && "min-h-12 px-6", variant === "primary" && "bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)]", variant === "secondary" && "border border-[var(--color-border)] bg-white text-[var(--color-brand)] hover:bg-[var(--color-inset)]", variant === "quiet" && "bg-transparent text-[var(--color-brand)] hover:bg-[var(--color-inset)]", variant === "danger" && "bg-[var(--color-danger)] text-white hover:bg-[#8d3e39]", className)} {...props} />;
+  return <button className={cn("academy-button focus-ring inline-flex items-center justify-center rounded-2xl text-sm font-semibold transition duration-200 disabled:cursor-not-allowed disabled:opacity-50", size === "sm" && "min-h-10 px-4 text-xs", size === "md" && "min-h-12 px-6", size === "lg" && "min-h-12 px-6", variant === "primary" && "bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)]", variant === "secondary" && "border border-[var(--color-border)] bg-white text-[var(--color-brand)] hover:bg-[var(--color-inset)]", variant === "quiet" && "bg-transparent text-[var(--color-brand)] hover:bg-[var(--color-inset)]", variant === "danger" && "bg-[var(--color-danger)] text-white hover:bg-[#8d3e39]", className)} {...props} />;
 }
 
 export function LinkButton({ className, variant = "primary", size = "md", ...props }: ComponentProps<typeof Link> & { variant?: ButtonVariant; size?: ButtonSize }) {
-  return <Link className={cn("focus-ring inline-flex items-center justify-center rounded-2xl text-sm font-semibold transition duration-200", size === "sm" && "min-h-10 px-4 text-xs", size === "md" && "min-h-12 px-6", size === "lg" && "min-h-12 px-6", variant === "primary" && "bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)]", variant === "secondary" && "border border-[var(--color-border)] bg-white text-[var(--color-brand)] hover:bg-[var(--color-inset)]", variant === "quiet" && "bg-transparent text-[var(--color-brand)] hover:bg-[var(--color-inset)]", variant === "danger" && "bg-[var(--color-danger)] text-white hover:bg-[#8d3e39]", className)} {...props} />;
+  return <Link className={cn("academy-button focus-ring inline-flex items-center justify-center rounded-2xl text-sm font-semibold transition duration-200", size === "sm" && "min-h-10 px-4 text-xs", size === "md" && "min-h-12 px-6", size === "lg" && "min-h-12 px-6", variant === "primary" && "bg-[var(--color-brand)] text-white hover:bg-[var(--color-brand-hover)]", variant === "secondary" && "border border-[var(--color-border)] bg-white text-[var(--color-brand)] hover:bg-[var(--color-inset)]", variant === "quiet" && "bg-transparent text-[var(--color-brand)] hover:bg-[var(--color-inset)]", variant === "danger" && "bg-[var(--color-danger)] text-white hover:bg-[#8d3e39]", className)} {...props} />;
 }
 
 export function Badge({ children, tone = "neutral", className }: { children: ReactNode; tone?: BadgeTone; className?: string }) {
-  return <span className={cn("inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold tracking-normal", tone === "neutral" && "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]", tone === "green" && "border-[#b9d7ca] bg-[#edf7f1] text-[#28634e]", tone === "amber" && "border-[#e5d0ae] bg-[#fbf3e7] text-[#8d5b24]", tone === "red" && "border-[#e8beb8] bg-[#fff0ee] text-[var(--error)]", tone === "blue" && "border-[#bfd5dc] bg-[#edf5f7] text-[var(--info)]", className)}>{children}</span>;
+  return <span className={cn("academy-badge inline-flex items-center rounded-full border px-3 py-1", tone === "green" && "academy-badge-active", tone === "neutral" && "border-[var(--line)] bg-[var(--surface)] text-[var(--muted)]", tone === "green" && "border-[#b9d7ca] bg-[#edf7f1] text-[#28634e]", tone === "amber" && "border-[#e5d0ae] bg-[#fbf3e7] text-[#8d5b24]", tone === "red" && "border-[#e8beb8] bg-[#fff0ee] text-[var(--error)]", tone === "blue" && "border-[#bfd5dc] bg-[#edf5f7] text-[var(--info)]", className)}>{children}</span>;
 }
 
 export function CountryBadge({ country }: { country: CountryCode }) {
@@ -89,7 +89,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function MetricCard({ label, value, detail, href }: { label: string; value: ReactNode; detail?: string; href?: string }) {
-  const content = <div className="metric-tile rounded-[1.25rem] bg-[var(--surface)] p-6"><p className="text-sm font-medium text-[var(--muted)]">{label}</p><p className="display mt-4 text-[2.7rem] font-semibold text-[var(--forest)]">{value}</p>{detail ? <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{detail}</p> : null}</div>;
+  const content = <div className="metric-tile rounded-[1.25rem] bg-[var(--surface)] p-6"><p className="text-sm font-medium text-[var(--muted)]">{label}{href && <ArrowUpRight size={18} />}</p><p className="display mt-4 text-[2.7rem] font-semibold text-[var(--forest)]">{value}</p>{detail ? <p className="mt-2 text-xs leading-5 text-[var(--muted)]">{detail}</p> : null}</div>;
   return href ? <Link className="focus-ring card-lift block rounded-xl" href={href}>{content}</Link> : content;
 }
 
@@ -128,14 +128,14 @@ export function ActivityCard({ item, variant = "default" }: ActivityCardProps) {
   return <article className={cn("card-lift activity-card group flex h-full min-w-0 flex-col", schedule && "activity-card-schedule")}>
     <div className={schedule ? "activity-card-schedule-header" : "px-6 pt-6"}>
       {schedule && <span className="activity-card-schedule-date"><ActivityDetailIcon kind="calendar" />{date}</span>}
-      <span className={schedule ? "activity-card-schedule-country" : "text-xs font-medium uppercase tracking-[.04em] text-[var(--fern)]"}>{getCountryConfig(item.country).name}</span>
+      <span className={schedule ? "activity-card-schedule-country" : "activity-card-schedule-country"}>{getCountryConfig(item.country).name}</span>
     </div>
     <div className="flex flex-1 flex-col px-6 pb-6 pt-4">
-      <h3 className="activity-card-title md:min-h-[60px]"><Link href={`/classes/${item.slug}`} className="focus-ring rounded-sm underline-offset-4 group-hover:underline">{item.title}</Link></h3>
+      <h3 className="activity-card-title"><Link href={`/classes/${item.slug}`} className="focus-ring rounded-sm underline-offset-4 group-hover:underline">{item.title}</Link></h3>
       <p className="mt-3 line-clamp-2 text-[15px] leading-6 text-[var(--muted)] md:min-h-12">{item.shortDescription}</p>
-      <dl className="mt-5 grid gap-4 text-sm leading-6">
+      <dl className="activity-facts mt-5 grid gap-2 text-sm leading-6">
         {!schedule && <div className="flex items-start gap-3"><dt><ActivityDetailIcon kind="calendar" /><span className="sr-only">Date & time</span></dt><dd>{date}</dd></div>}
-        <div className="flex items-start gap-3"><dt><ActivityDetailIcon kind="location" /><span className="sr-only">Location</span></dt><dd className="min-w-0 break-words">Location: <span className="font-medium">{item.deliveryFormat === "ONLINE" ? "Online" : item.venueName?.trim() || item.venueAddress?.trim() || "Venue to be confirmed"}</span>{item.deliveryFormat !== "ONLINE" && item.venueName?.trim() && item.venueAddress?.trim() && <span className="block text-xs text-[var(--muted)]">{item.venueAddress}</span>}{item.deliveryFormat === "HYBRID" && <span className="block text-xs text-[var(--muted)]">Online attendance also available</span>}</dd></div>
+        <div className="flex items-start gap-3"><dt><ActivityDetailIcon kind="location" /><span className="sr-only">Location</span></dt><dd className="min-w-0 break-words"><span className="font-medium">{item.deliveryFormat === "ONLINE" ? "Online" : item.venueName?.trim() || item.venueAddress?.trim() || "Venue to be confirmed"}</span>{item.deliveryFormat !== "ONLINE" && item.venueName?.trim() && item.venueAddress?.trim() && <span className="block text-xs text-[var(--muted)]">{item.venueAddress}</span>}{item.deliveryFormat === "HYBRID" && <span className="block text-xs text-[var(--muted)]">Online attendance also available</span>}</dd></div>
         <div className="flex items-start gap-3"><dt><ActivityDetailIcon kind="clock" /><span className="sr-only">CPD</span></dt><dd>{cpd ?? "CPD not specified"}{item.cpdActivityCategory ? ` · ${item.cpdActivityCategory}` : ""}</dd></div>
         {item.presenterName && <div className="flex items-start gap-3"><dt><ActivityDetailIcon kind="person" /><span className="sr-only">Presenter</span></dt><dd>{item.presenterName}</dd></div>}
       </dl>

@@ -248,7 +248,10 @@ export async function getAdminStats() {
   const db = getDb();
   const [classStats] = await db.select({ total: sql<number>`count(*)::int`, upcoming: sql<number>`count(*) filter (where ${classes.startAt} >= now() and ${classes.status} in ('PUBLISHED', 'SOLD_OUT'))::int`, soldOut: sql<number>`count(*) filter (where ${classes.status} = 'SOLD_OUT')::int` }).from(classes);
   const [bookingStats] = await db.select({ pending: sql<number>`count(*) filter (where ${bookings.status} in ('PENDING_PAYMENT', 'PAYMENT_PROCESSING'))::int`, confirmed: sql<number>`count(*) filter (where ${bookings.status} in ('CONFIRMED', 'PARTIALLY_REFUNDED'))::int`, refunded: sql<number>`count(*) filter (where ${bookings.status} = 'REFUNDED')::int` }).from(bookings);
-  return { classes: classStats, bookings: bookingStats };
+  const schedule = await db.select({ id: classes.id, title: classes.title, startAt: classes.startAt, timezone: classes.timezone })
+    .from(classes).where(and(gte(classes.startAt, sql`now()`), inArray(classes.status, ["PUBLISHED", "SOLD_OUT"])))
+    .orderBy(asc(classes.startAt), asc(classes.id)).limit(3);
+  return { classes: classStats, bookings: bookingStats, schedule };
 }
 
 type AdminBookingFilters = { search?: string; status?: string; classId?: string; participants?: boolean; page?: number; pageSize?: number };

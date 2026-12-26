@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { HomeTestimonials } from "@/components/home-testimonials";
 import { ArrowRight, ArrowUpRight } from "@/components/icon";
@@ -17,35 +18,28 @@ export default async function HomePage() {
   ]);
   if (catalogue) [classes, categories] = catalogue;
   else unavailable = true;
-  const topics = categories.slice(0, 6);
+  const topics = categories;
   const jurisdictions = [{ code: "AU", name: "Australia" }, { code: "NZ", name: "New Zealand" }] as const;
   return <>
     <section className="home-hero"><Container className="home-hero-layout">
       <div className="home-intro">
-        <h1>CPD for <span>migration practice</span></h1>
-        <p>CPD classes for registered migration agents (RMAs), licensed immigration advisers (LIAs), and legal practices in Australia and New Zealand.</p>
+        <span className="eyebrow">Australia &amp; New Zealand</span>
+        <h1>CPD for migration professionals</h1>
+        <p>Explore classes for registered migration agents, licensed immigration advisers and legal practitioners.</p>
         <div className="home-hero-actions">
           <Link href="/classes" className="home-hero-primary focus-ring">Browse classes <ArrowUpRight size={18} /></Link>
           <Link href="/cpd-requirements" className="home-hero-secondary focus-ring">CPD requirements <ArrowRight size={16} /></Link>
         </div>
       </div>
-      <svg className="home-hero-art" viewBox="0 0 420 300" fill="none" aria-hidden="true" focusable="false">
-        <path d="M10 225C67 265 145 278 220 261S363 197 410 121" stroke="#80ae99" strokeOpacity=".55" strokeDasharray="3 7" strokeLinecap="round" />
-        <circle cx="350" cy="82" r="62" fill="#bce7d3" />
-        <g transform="rotate(-13 176 149)">
-          <rect x="104" y="45" width="144" height="208" rx="14" fill="#467b67" stroke="#a5cbbb" />
-          <path d="M127 212V81a12 12 0 0 1 12-12h79" stroke="#a5cbbb" strokeOpacity=".7" />
-        </g>
-        <g transform="rotate(11 238 148)">
-          <path d="M174 40h92l46 46v155a12 12 0 0 1-12 12H174a12 12 0 0 1-12-12V52a12 12 0 0 1 12-12Z" fill="#e3f3eb" />
-          <path d="M266 40v34a12 12 0 0 0 12 12h34L266 40Z" fill="#a2cbb9" />
-          <path d="M189 104h47" stroke="#285443" strokeWidth="4" strokeLinecap="round" />
-          <path d="M189 127h94m-94 15h79m-79 15h86" stroke="#80aa99" strokeWidth="2" strokeLinecap="round" />
-          <circle cx="261" cy="206" r="21" stroke="#467b67" strokeWidth="1.5" />
-          <path d="m253 206 5 5 11-11" stroke="#467b67" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        </g>
-        <circle cx="49" cy="246" r="5" fill="#bce7d3" />
-      </svg>
+      <nav aria-label="Explore by country" className="home-destinations">
+        {jurisdictions.map(({ code, name }) => {
+          const path = code === "AU" ? "/australia" : "/new-zealand";
+          return <Link key={code} href={path} className="focus-ring">
+            <Image src={path + ".jpg"} alt="" fill sizes="(max-width: 767px) 46vw, (max-width: 1280px) 25vw, 320px" preload />
+            <span>{name} <ArrowUpRight size={16} /></span>
+          </Link>;
+        })}
+      </nav>
     </Container></section>
     <section className="home-classes" aria-labelledby="home-classes-title">
       <Container>

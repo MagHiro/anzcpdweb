@@ -16,10 +16,10 @@ export default async function ClassFeedbackPage({ params }: { params: Promise<{ 
   const participant = session ? await getParticipantFeedback(classId, session.user.id) : null;
   const next = encodeURIComponent(classFeedbackPath(classId));
   return <section className="mx-auto my-10 w-full max-w-2xl px-5 sm:my-16">
-    <div className="rounded-2xl border border-[var(--line)] bg-white p-6 sm:p-9">
-      <h1 className="display text-3xl text-[var(--forest)]">Class feedback</h1>
+    <div className="feedback-sheet rounded-[2rem] border border-[var(--line)] bg-white p-4 sm:p-6">
+      <h1>Class feedback</h1>
       {participant ? <>
-        <p className="mb-5 mt-3 text-lg font-semibold">{participant.classTitle}</p>
+        <p className="my-4 rounded-2xl bg-[var(--mist)] p-4 font-medium">{participant.classTitle}</p>
         {participant.submitted ? <p>Thank you for sharing your feedback. We’ve received your response.</p> : <>
           <p className="mb-6 text-sm text-[var(--muted)]">Tell us about your experience. Your response will be shared with the ANZ Migration Academy team.</p>
           <ClassFeedbackForm classId={classId} />

@@ -18,7 +18,7 @@ const adminGroups: NavGroup[] = [
 ];
 const accountGroups: NavGroup[] = [
   { label: "", links: [{ href: "/account", label: "Overview", icon: "grid" }, { href: "/account/bookings", label: "Bookings", icon: "calendar" }] },
-  { label: "Settings", links: [{ href: "/account/profile", label: "Profile", icon: "users" }, { href: "/account/security", label: "Security", icon: "shield" }] },
+  { label: "Settings", links: [{ href: "/account/profile", label: "Profile", icon: "users" }, { href: "/account/security", label: "Security", icon: "shield" }, { href: "/account/support", label: "Support", icon: "message" }] },
 ];
 const paths: Record<NavItem["icon"], ReactNode> = {
   grid: <><rect x="3.8" y="3.8" width="6.5" height="6.5" rx="1.4" /><rect x="13.7" y="3.8" width="6.5" height="6.5" rx="1.4" /><rect x="3.8" y="13.7" width="6.5" height="6.5" rx="1.4" /><rect x="13.7" y="13.7" width="6.5" height="6.5" rx="1.4" /></>,
@@ -44,9 +44,8 @@ export function Workspace({ children, name, admin = false }: { children: ReactNo
   const content = useRef<HTMLElement>(null);
   const groups = admin ? adminGroups : accountGroups;
   const active = (href: string) => pathname === href || (href !== "/admin" && href !== "/account" && pathname.startsWith(href + "/"));
-  const current = !admin && active("/account/support")
-    ? { label: "Support", icon: "message" as const }
-    : groups.flatMap(g => g.links).find(item => active(item.href)) ?? groups[0].links[0];
+  const group = groups.find(group => group.links.some(item => active(item.href))) ?? groups[0];
+  const current = group.links.find(item => active(item.href)) ?? group.links[0];
   return <AdminFeedback><div className={"workspace " + (admin ? "workspace-admin" : "workspace-account")}>
     <a href="#workspace-main" className="workspace-skip">Skip to content</a>
     <aside className="workspace-sidebar" onKeyDown={event => {
@@ -68,7 +67,9 @@ export function Workspace({ children, name, admin = false }: { children: ReactNo
       </div>
     </aside>
     <div className="workspace-body">
-      <header className="workspace-topbar"><div className="workspace-location"><NavGlyph name={current.icon} /><span>{!admin && pathname.startsWith("/account/bookings/") ? "Booking details" : current.label}</span></div><Link href={admin ? "/" : "/classes"} className="workspace-public-link focus-ring">{admin ? "View website" : "Browse classes"} <ArrowUpRight size={14} /></Link></header>
+      <header className="workspace-topbar"><div className="workspace-location"><NavGlyph name={current.icon} />
+        <span className="workspace-trail">{group.label || "My account"} <span aria-hidden="true">/</span></span>
+        <span>{!admin && pathname.startsWith("/account/bookings/") ? "Booking details" : current.label}</span></div><Link href={admin ? "/" : "/classes"} className="workspace-public-link focus-ring">{admin ? "View website" : "Browse classes"} <ArrowUpRight size={14} /></Link></header>
       <main id="workspace-main" tabIndex={-1} ref={content} className="workspace-content">{children}</main>
       <footer className="workspace-footer"><span>ANZ Migration Academy</span><span>Need support? <Link href="/complaints">Complaints</Link> · <a href="mailto:info@anzmigrationacademy.com">Contact the academy</a></span></footer>
     </div>

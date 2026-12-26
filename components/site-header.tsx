@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, CloseIcon, Mail, MenuIcon, Phone } from "@/components/icon";
 import { cn } from "@/lib/utils";
+import { VisitorPreferences } from "@/components/visitor-preferences";
 
 const navigation = [
-  { href: "/classes", label: "Activities" },
+  { href: "/classes", label: "Classes" },
   { href: "/australia", label: "Australia" },
   { href: "/new-zealand", label: "New Zealand" },
   { href: "/cpd-requirements", label: "CPD guide" },
@@ -52,7 +53,7 @@ export function SiteHeader() {
     if (!open) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const desktop = window.matchMedia("(width > 900px)");
+    const desktop = window.matchMedia("(width > 1030px)");
     const onResize = () => { if (desktop.matches) setOpen(false); };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") { setOpen(false); buttonRef.current?.focus(); }
@@ -71,7 +72,7 @@ export function SiteHeader() {
     };
   }, [open]);
   return <header className="site-header sticky top-0 z-40">
-    <div className="site-header-inner mx-auto flex max-w-[1440px] items-center justify-between gap-6 px-5 sm:px-8 lg:px-12">
+    <div className="site-header-inner mx-auto flex page-container items-center justify-between gap-6 px-5 sm:px-8 lg:px-12">
       <Link href="/" className="brand-lockup focus-ring" onClick={() => setOpen(false)} aria-label="ANZ Migration Academy home">
         <AcademyMark /><strong>ANZ Migration Academy</strong>
       </Link>
@@ -82,13 +83,14 @@ export function SiteHeader() {
         </ul>
         <Link href={signedIn ? "/account" : "/sign-in"} aria-current={active(signedIn ? "/account" : "/sign-in") ? "page" : undefined} onClick={() => setOpen(false)} className="site-signin focus-ring">{signedIn ? "My account" : "Sign in"} <span className="site-signin-arrow"><ArrowUpRight size={16} /></span></Link>
       </nav>
+      <VisitorPreferences />
     </div>
   </header>;
 }
 
 export function SiteFooter() {
   return <footer className="site-footer">
-    <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+    <div className="mx-auto page-container px-5 sm:px-8 lg:px-12">
       <div className="site-footer-main">
         <div className="site-footer-identity">
           <Link href="/" className="brand-lockup focus-ring" aria-label="ANZ Migration Academy home"><AcademyMark /><strong>ANZ Migration Academy</strong></Link>

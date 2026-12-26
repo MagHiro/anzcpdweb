@@ -1,5 +1,40 @@
 import Link from "next/link";
-import { getAdminStats } from "@/server/catalogue/queries";
+import { AdminPageHeading } from "@/components/admin-page-heading";
+import { ArrowRight, ArrowUpRight } from "@/components/icon";
 import { LinkButton, MetricCard } from "@/components/ui";
+import { formatDateTime } from "@/lib/utils";
+import { getAdminStats } from "@/server/catalogue/queries";
 
-export default async function AdminDashboardPage() { const stats = await getAdminStats(); return <div><div className="flex flex-wrap items-end justify-between gap-5"><div><p className="eyebrow text-[var(--fern)]">Administration</p><h1 className="display mt-3 text-5xl leading-[.98] text-[var(--forest)]">Academy overview</h1><p className="mt-3 text-sm leading-6 text-[var(--muted)]">Manage your programme, review bookings and follow up on payment activity.</p></div><LinkButton href="/admin/classes/new">Create class</LinkButton></div><div className="mt-10 grid gap-4 sm:grid-cols-3"><MetricCard label="Published / scheduled" value={stats.classes.upcoming} detail="View the current catalogue" href="/admin/classes?status=PUBLISHED" /><MetricCard label="Active bookings" value={stats.bookings.confirmed} detail="Confirmed customer records" href="/admin/bookings?status=CONFIRMED" /><MetricCard label="Sold out classes" value={stats.classes.soldOut} detail="Review capacity" href="/admin/classes?status=SOLD_OUT" /></div><div className="mt-8 grid gap-4 lg:grid-cols-2"><div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-none"><p className="eyebrow text-[var(--fern)]">Attention</p><div className="mt-5 grid gap-4 text-sm"><div className="flex items-center justify-between gap-4 border-b border-[var(--line)] pb-4"><Link href="/admin/bookings?status=PENDING_PAYMENT" className="text-[var(--forest)] underline underline-offset-4">Review pending payments ↗</Link><span className="font-bold text-[var(--forest)]">{stats.bookings.pending}</span></div><div className="flex items-center justify-between gap-4"><Link href="/admin/refunds" className="text-[var(--forest)] underline underline-offset-4">Review refunded bookings ↗</Link><span className="font-bold text-[var(--forest)]">{stats.bookings.refunded}</span></div></div></div><div className="rounded-xl border border-[var(--line)] bg-[var(--surface)] p-6 shadow-none"><p className="eyebrow text-[var(--fern)]">Quick actions</p><div className="mt-5 flex flex-wrap gap-3"><LinkButton href="/admin/categories" variant="secondary">Manage taxonomy</LinkButton><LinkButton href="/admin/bookings" variant="secondary">Search bookings</LinkButton><LinkButton href="/admin/refunds" variant="secondary">Review refunds</LinkButton></div></div></div></div>; }
+export default async function AdminDashboardPage() {
+  const { classes, bookings, schedule } = await getAdminStats();
+  return <div className="admin-overview">
+    <AdminPageHeading title="Academy overview" actions={<LinkButton href="/admin/classes/new" className="gap-2">Create class <ArrowUpRight size={16} /></LinkButton>} />
+    <div className="overview-metrics">
+      <MetricCard label="Upcoming classes" value={classes.upcoming} detail="Published or sold out" href="/admin/classes" />
+      <MetricCard label="Active bookings" value={bookings.confirmed} detail="Confirmed or partially refunded" href="/admin/bookings?status=participants" />
+      <MetricCard label="Sold out" value={classes.soldOut} detail="All class dates" href="/admin/classes?status=SOLD_OUT" />
+    </div>
+    <div className="overview-panels">
+      <section>
+        <h2>Next classes</h2>
+        {schedule.length ? <ul>{schedule.map(item => <li key={item.id}>
+          <Link className="overview-row focus-ring" href={`/admin/classes/${item.id}/participants`}>
+            <span><time dateTime={item.startAt.toISOString()}>{formatDateTime(item.startAt, item.timezone)} · {item.timezone}</time>
+              {item.title}</span>
+            <span className="overview-action">Participants <ArrowRight size={16} /></span>
+          </Link>
+        </li>)}</ul> : <p className="text-[var(--muted)]">No upcoming classes are published.</p>}
+        <Link href="/admin/classes" className="ink-link mt-4">All classes <ArrowUpRight size={16} /></Link>
+      </section>
+      <section>
+        <h2>Booking activity</h2>
+        <Link className="overview-row focus-ring" href="/admin/bookings?status=PENDING_PAYMENT">Pending payments <span>{bookings.pending}</span></Link>
+        <Link className="overview-row focus-ring" href="/admin/refunds">Refunded bookings <span>{bookings.refunded}</span></Link>
+        <h2>Quick links</h2>
+        <Link className="overview-row focus-ring" href="/admin/bookings">Search bookings <ArrowUpRight size={16} /></Link>
+        <Link className="overview-row focus-ring" href="/admin/categories">Manage categories <ArrowUpRight size={16} /></Link>
+        <Link className="overview-row focus-ring" href="/admin/operations">Review queues <ArrowUpRight size={16} /></Link>
+      </section>
+    </div>
+  </div>;
+}

@@ -1,5 +1,5 @@
 import { ClassManager } from "@/components/admin-managers";
-import { getAdminClasses, getCategories, getPresenters } from "@/server/catalogue/queries";
+import { getAdminClasses } from "@/server/catalogue/queries";
 import { LinkButton, Pagination } from "@/components/ui";
 import { AdminPageHeading } from "@/components/admin-page-heading";
 
@@ -7,11 +7,7 @@ export default async function AdminClassesPage({ searchParams }: { searchParams:
   const params = await searchParams;
   const country = params.country === "AU" || params.country === "NZ" ? params.country : undefined;
   const page = Math.max(Number(params.page) || 1, 1);
-  const [rows, categories, presenters] = await Promise.all([
-    getAdminClasses({ search: params.search, status: params.status, country, page, pageSize: 20 }),
-    getCategories(undefined, true),
-    getPresenters(true),
-  ]);
+  const rows = await getAdminClasses({ search: params.search, status: params.status, country, page, pageSize: 20 });
   const pageHref = (nextPage: number) => {
     const query = new URLSearchParams();
     if (params.search) query.set("search", params.search);
@@ -34,7 +30,7 @@ export default async function AdminClassesPage({ searchParams }: { searchParams:
       </select>
       <button className="focus-ring bg-[var(--forest)] px-5 text-sm font-medium text-white">Filter</button>
     </form>
-    <ClassManager rows={rows} categories={categories} presenters={presenters} />
+    <ClassManager rows={rows} />
     <Pagination page={page} hasNext={rows.length === 20} previousHref={pageHref(page - 1)} nextHref={pageHref(page + 1)} />
   </div>;
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AdminModal } from "@/components/admin-modal";
 import { CategoryForm, CategoryOrderingForm, PresenterForm } from "@/components/admin-forms";
@@ -41,11 +40,30 @@ export function PresenterManager({ rows }: { rows: PresenterRow[] }) {
   </>;
 }
 
-export function ClassManager({ rows }: { rows: ClassRow[]; categories: CategoryRecord[]; presenters: PresenterRecord[] }) {
-  const router = useRouter();
-
-  return <>
-    <div className="mt-6 overflow-x-auto rounded-xl border border-[var(--line)] bg-white"><table className="w-full min-w-[1080px] text-left text-sm"><thead className="border-b border-[var(--line)] text-xs uppercase tracking-[.1em] text-[var(--muted)]"><tr><th scope="col" className="px-5 py-4">Class</th><th scope="col" className="px-5 py-4">Schedule</th><th scope="col" className="px-5 py-4">Presenter</th><th scope="col" className="px-5 py-4">Activity type</th><th scope="col" className="px-5 py-4">Price</th><th scope="col" className="px-5 py-4">Status</th><th scope="col" className="px-5 py-4">Capacity</th><th scope="col" className="px-5 py-4 text-right">Action</th></tr></thead><tbody className="divide-y divide-[var(--line)]">{rows.map((row) => <tr key={row.class.id}><td data-label="Class" className="px-5 py-4"><Link href={`/admin/classes/${row.class.id}`} className="font-bold text-[var(--forest)] underline underline-offset-4">{row.class.title}</Link><span className="block text-xs text-[var(--muted)]">{row.categoryName} · {row.class.country}</span></td><td data-label="Schedule" className="px-5 py-4 text-xs">{formatDateTime(row.class.startAt, row.class.timezone)}<span className="block text-[var(--muted)]">{row.class.timezone}</span></td><td data-label="Presenter" className="px-5 py-4">{row.presenterName ?? <span className="text-[var(--muted)]">Not assigned</span>}</td><td data-label="Activity type" className="px-5 py-4">{row.class.cpdActivityCategory ?? <span className="text-[var(--muted)]">Not set</span>}</td><td data-label="Price" className="px-5 py-4">{formatMoney(row.class.priceMinorUnits, row.class.currency)}</td><td data-label="Status" className="px-5 py-4"><StatusBadge status={row.class.status} />{row.class.isUnlisted && <span className="mt-1 block text-xs text-[var(--muted)]">Unlisted</span>}</td><td data-label="Capacity" className="px-5 py-4">{row.class.unlimitedCapacity ? "Unlimited" : row.class.seatCapacity}</td><td data-label="Action" className="px-5 py-4 text-right"><button type="button" className="focus-ring rounded-full border border-[var(--line)] bg-white px-4 py-2 text-xs font-bold text-[var(--forest)] hover:bg-[var(--mist)]" onClick={() => router.push(`/admin/classes/${row.class.id}`)}>Edit</button></td></tr>)}</tbody></table>{!rows.length ? <p className="p-10 text-center text-sm text-[var(--muted)]">No classes found.</p> : null}</div>
-
-  </>;
+export function ClassManager({ rows }: { rows: ClassRow[] }) {
+  return <div className="admin-class-list mt-6 overflow-x-auto bg-white">
+    <table className="w-full text-left">
+      <thead><tr>{["Class", "Schedule", "Price & capacity", "Status", "Actions"].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead>
+      <tbody>{rows.map(({ class: activity, categoryName, presenterName }) => {
+        const href = `/admin/classes/${activity.id}`;
+        return <tr key={activity.id}>
+          <td data-label="Class">
+            <Link className="focus-ring font-semibold hover:underline" href={href}>{activity.title}</Link>
+            <small>{[activity.country, categoryName, activity.cpdActivityCategory].filter(Boolean).join(" · ")}</small>
+            <small>Presenter: {presenterName || "Not assigned"}</small>
+          </td>
+          <td data-label="Schedule">{formatDateTime(activity.startAt, activity.timezone)}<small>{activity.timezone}</small></td>
+          <td data-label="Price & capacity">{formatMoney(activity.priceMinorUnits, activity.currency)}
+            <small>{activity.unlimitedCapacity ? "Unlimited places" : `Capacity: ${activity.seatCapacity ?? "Not set"}`}</small>
+          </td>
+          <td data-label="Status"><StatusBadge status={activity.status} />{activity.isUnlisted && <small>Unlisted</small>}</td>
+          <td data-label="Actions"><div className="class-row-actions">
+            <Link href={href} className="focus-ring">Edit</Link>
+            <Link href={href + "/participants"} className="focus-ring">Participants</Link>
+          </div></td>
+        </tr>;
+      })}</tbody>
+    </table>
+    {!rows.length && <p className="p-10 text-center text-sm text-[var(--muted)]">No classes found.</p>}
+  </div>;
 }
